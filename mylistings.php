@@ -10,7 +10,7 @@
   // It will be pretty similar to browse.php, except there is no search bar.
   // This can be started after browse.php is working with a database.
   // Feel free to extract out useful functions from browse.php and put them in
-  // the shared "utilities.php" where they can be shared by multiple files.
+  // the shred "utilities.php" where they can be shared by multiple files.
   
   
   // TODO: Check user's credentials (cookie/session).
