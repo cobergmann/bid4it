@@ -11,7 +11,7 @@ CREATE TABLE
         PRIMARY KEY (userId),
         UNIQUE KEY uq_user_email (email),
         UNIQUE KEY uq_user_username (username)
-    );
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE
     Auction (
@@ -31,7 +31,7 @@ CREATE TABLE
         CONSTRAINT chk_auction_enddate CHECK (endDate > startDate), -- auction must be available positive time
         -- application logic: a running auction without a sellerId is closed automatically
         CONSTRAINT fk_auction_seller FOREIGN KEY (sellerId) REFERENCES User (userId) ON DELETE SET NULL -- closed auctions can lose their seller
-    );
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE
     Category (
@@ -39,7 +39,7 @@ CREATE TABLE
         categoryName VARCHAR(50) NOT NULL,
         PRIMARY KEY (categoryId),
         UNIQUE KEY uq_category_categoryname (categoryName)
-    );
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE
     AuctionCategory ( -- for an auction to have multiple categories
@@ -48,7 +48,7 @@ CREATE TABLE
         PRIMARY KEY (auctionId, categoryId),
         CONSTRAINT fk_auctioncategory_auction FOREIGN KEY (auctionId) REFERENCES Auction (auctionId) ON DELETE CASCADE,
         CONSTRAINT fk_auctioncategory_category FOREIGN KEY (categoryId) REFERENCES Category (categoryId) ON DELETE CASCADE
-    );
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE
     AuctionImage (
@@ -60,7 +60,7 @@ CREATE TABLE
         PRIMARY KEY (imageId),
         UNIQUE KEY uq_auction_displayorder (auctionId, displayOrder), -- only one picture per position in an auction
         CONSTRAINT fk_auctionimage_auction FOREIGN KEY (auctionId) REFERENCES Auction (auctionId) ON DELETE CASCADE -- no image needed for deleted auction
-    );
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE
     Watchlist (
@@ -69,7 +69,7 @@ CREATE TABLE
         PRIMARY KEY (userId, auctionId),
         CONSTRAINT fk_watchlist_user FOREIGN KEY (userId) REFERENCES User (userId) ON DELETE CASCADE, -- deleted user no longer on a watchlist
         CONSTRAINT fk_watchlist_auction FOREIGN KEY (auctionId) REFERENCES Auction (auctionId) ON DELETE CASCADE -- deleted auction no longer on user's watchlist
-    );
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE
     Bid (
@@ -82,7 +82,7 @@ CREATE TABLE
         CONSTRAINT chk_bid_amount CHECK (amount >= 0), -- a bid cannot be negative
         CONSTRAINT fk_bid_buyer FOREIGN KEY (buyerId) REFERENCES User (userId) ON DELETE CASCADE, -- bids of deleted accounts have to be cleared
         CONSTRAINT fk_bid_auction FOREIGN KEY (auctionId) REFERENCES Auction (auctionId) ON DELETE CASCADE -- a deleted auction deletes all associated bids
-    );
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE
     Notification (
@@ -109,4 +109,4 @@ CREATE TABLE
         CONSTRAINT fk_notification_user FOREIGN KEY (userId) REFERENCES User (userId) ON DELETE CASCADE, -- no notifications for deleted user
         CONSTRAINT fk_notification_auction FOREIGN KEY (auctionId) REFERENCES Auction (auctionId) ON DELETE CASCADE, -- no notifications for deleted auction
         CONSTRAINT fk_notification_bid FOREIGN KEY (bidId) REFERENCES Bid (bidId) ON DELETE CASCADE -- no notifications for deleted bid
-    );
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
