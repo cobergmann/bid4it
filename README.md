@@ -1,17 +1,128 @@
 # bid4it
+Disclaimer: Part of this README has been written with the support of AI.
+
 An auction platform developed as coursework for UCL's COMP0178.
 
-## How to run the project locally
+## Stack
 
-#### From the terminal
-1. Open your terminal and direct to the project's root.
-2. Type ```make dev``` and enter.
-3. The browser should open automatically, if not:
-4. Copy the URL in the terminal and paste it into your browser.
-#### From VS Code
-1. Open the terminal in VS Code. You should be at the project's root by default.
-2. Follow steps 2-4 from above.
+- PHP (served by PHP's built-in development server)
+- MariaDB 11.4, running in Docker
+- phpMyAdmin, running in Docker
+- Bootstrap and jQuery on the front end
 
-### To stop the program from running:
-1. Open your terminal again (where you see the program running).
-2. Press the control key and c at the same time.
+## First-time setup
+
+You need **Docker Desktop** and **PHP** installed. Nothing else — the MariaDB
+client runs inside the container, so there is no database client to install.
+
+1. Install and start [Docker Desktop](https://www.docker.com/products/docker-desktop/).
+2. Open a terminal at the project root.
+3. Run `make db`.
+
+That creates `config.ini` from `config.example.ini`, starts MariaDB and
+phpMyAdmin, loads `schema.sql`, and loads the illustrative data in `seed.sql`.
+
+Then run `make dev` to serve the site.
+
+## Running it day to day
+
+| Command | What it does |
+| --- | --- |
+| `make dev` | Starts the database if needed, then serves the site at http://localhost:8080 |
+| `make db` | First-time setup: start, load schema, load seed data |
+| `make db-up` | Start MariaDB and phpMyAdmin, wait until the database accepts connections |
+| `make db-down` | Stop the containers. Data is kept |
+| `make db-schema` | Load `schema.sql` |
+| `make db-seed` | Load `seed.sql` |
+| `make db-reset` | Destroy the data volume and rebuild from `schema.sql` + `seed.sql` |
+| `make db-shell` | Open a SQL prompt against the database |
+| `make help` | List the above |
+
+**Run `make db-reset` whenever you change `schema.sql`.** The schema is only
+applied to an empty database, so a reset is what picks up your changes.
+
+To stop the web server, press `ctrl-c` in the terminal running it. To stop the
+database too, run `make db-down`.
+
+## Running without Docker (XAMPP, MAMP, or a marker's machine)
+
+Docker is only this project's development convenience. **Nothing in the
+submitted system depends on it.** `schema.sql` and `seed.sql` are plain,
+portable SQL, and the PHP connects to MariaDB or MySQL over TCP like any other
+client, so the site runs unchanged on a *AMP stack.
+
+Both files have been verified to import with no errors, and with the `CHECK`
+constraints enforced, on MariaDB 11.4 and on MySQL 8.4.
+
+To run it under XAMPP or MAMP:
+
+1. Start Apache and MySQL from the control panel.
+2. In phpMyAdmin, create a database named `bid4it`.
+3. Import `schema.sql` into it, then import `seed.sql`.
+4. Copy `config.example.ini` to `config.ini` and set `DB_USER`, `DB_PASS` and
+   `DB_PORT` to match that stack (XAMPP's default is user `root` with an empty
+   password).
+5. Place the project in the stack's document root, or just run `php -S
+   localhost:8080` from the project root — the built-in server works fine
+   against an external database.
+
+Worth knowing:
+
+- A stack old enough to ship MySQL 5.7 will **parse the `CHECK` constraints and
+  silently ignore them** — no error, no enforcement. MySQL 8.0.16+ and
+  MariaDB 10.2.1+ enforce them properly.
+
+Because `config.ini` is gitignored, it will not be present in a fresh clone or
+a `git archive` export. The database connection code should therefore read
+`config.example.ini` first and let `config.ini` override it where present —
+the same layering the Makefile does — so the site works without a `config.ini`
+at all.
+
+## Configuration
+
+`config.example.ini` holds the committed defaults. On first run the Makefile
+copies it to `config.ini`, which is gitignored — change values there, never in
+the example file. Both the Makefile and Docker Compose read `config.ini`, so
+there is one place to change a port or a password.
+
+| Key | Default | Notes |
+| --- | --- | --- |
+| `DB_HOST` | `127.0.0.1` | What PHP connects to |
+| `DB_PORT` | `3306` | Host port. Change it if you already run MySQL locally |
+| `DB_NAME` | `bid4it` | |
+| `DB_USER` | `bid4it` | Application user. Not root |
+| `DB_PASS` | `bid4it` | Local development only |
+| `DB_ROOT_PASS` | `bid4it-root` | Local development only. Administrative access in phpMyAdmin |
+| `PMA_PORT` | `8081` | phpMyAdmin. Kept off 8080, which the PHP server uses |
+
+The file is read by GNU make and by PHP's `parse_ini_file`, which constrains
+its format: flat keys only, no `[sections]`, no quotes, and **no comments** —
+a comment line breaks make's `include`.
+
+## phpMyAdmin
+
+http://localhost:8081 once the containers are up. Sign in as `bid4it` with
+`DB_PASS`, or as `root` with `DB_ROOT_PASS` for administrative work.
+
+## Seed data
+
+`seed.sql` populates 12 users, 12 categories, 20 auctions, 73 bids, 30
+watchlist entries and 25 notifications. Every seed user has the password
+`password123`.
+
+All timestamps are relative to `NOW()`, so the data is demo-ready whenever it
+is loaded. The set deliberately includes:
+
+- sellers, buyers, and two users who are both
+- four ended auctions with a winner, plus one whose reserve was not met
+- two auctions ending within the hour, for demonstrating a live bid
+- auctions with and without a reserve price, and every `itemCondition` value
+- items in more than one category, and items with several images
+- notifications in all three states: seen, delivered but unseen, and pending
+- bidders clustered by interest, so collaborative filtering has real overlaps
+
+Auctions 6 and 7 are the ones that end within the hour, so they will have
+closed if the data has been loaded for a while. Run `make db-reset` before
+recording to refresh them.
+
+Image rows hold paths only. No image files are committed.
