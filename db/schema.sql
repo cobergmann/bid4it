@@ -79,6 +79,7 @@ CREATE TABLE
         buyerId INT NOT NULL,
         auctionId INT NOT NULL,
         PRIMARY KEY (bidId),
+        KEY idx_bid_amount (amount), -- TODO will this make 'highest bid' faster?
         CONSTRAINT chk_bid_amount CHECK (amount >= 0), -- a bid cannot be negative
         CONSTRAINT fk_bid_buyer FOREIGN KEY (buyerId) REFERENCES User (userId) ON DELETE CASCADE, -- bids of deleted accounts have to be cleared
         CONSTRAINT fk_bid_auction FOREIGN KEY (auctionId) REFERENCES Auction (auctionId) ON DELETE CASCADE -- a deleted auction deletes all associated bids
