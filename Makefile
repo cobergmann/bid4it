@@ -54,12 +54,12 @@ db-down: config.ini
 
 .PHONY: db-schema
 db-schema: db-up
-	@$(DB_RUN) < schema.sql
+	@$(DB_RUN) < db/schema.sql
 	@echo "schema.sql loaded into $(DB_NAME)"
 
 .PHONY: db-seed
 db-seed: db-up
-	@$(DB_RUN) < seed.sql
+	@$(DB_RUN) < db/seed.sql
 	@echo "seed.sql loaded into $(DB_NAME)"
 
 # Destroys the volume, so schema.sql is re-read from scratch. This is the

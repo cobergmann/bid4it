@@ -32,8 +32,8 @@ Then run `make dev` to serve the site.
 | `make db` | First-time setup: start, load schema, load seed data |
 | `make db-up` | Start MariaDB and phpMyAdmin, wait until the database accepts connections |
 | `make db-down` | Stop the containers. Data is kept |
-| `make db-schema` | Load `schema.sql` |
-| `make db-seed` | Load `seed.sql` |
+| `make db-schema` | Load `db/schema.sql` |
+| `make db-seed` | Load `db/seed.sql` |
 | `make db-reset` | Destroy the data volume and rebuild from `schema.sql` + `seed.sql` |
 | `make db-shell` | Open a SQL prompt against the database |
 | `make help` | List the above |
@@ -58,7 +58,7 @@ To run it under XAMPP or MAMP:
 
 1. Start Apache and MySQL from the control panel.
 2. In phpMyAdmin, create a database named `bid4it`.
-3. Import `schema.sql` into it, then import `seed.sql`.
+3. Import `db/schema.sql` into it, then import `db/seed.sql`.
 4. Copy `config.example.ini` to `config.ini` and set `DB_USER`, `DB_PASS` and
    `DB_PORT` to match that stack (XAMPP's default is user `root` with an empty
    password).
@@ -106,7 +106,7 @@ http://localhost:8081 once the containers are up. Sign in as `bid4it` with
 
 ## Seed data
 
-`seed.sql` populates 12 users, 20 auctions spread across all twelve categories,
+`db/seed.sql` populates 12 users, 20 auctions spread across all twelve categories,
 73 bids, 30 watchlist entries and 25 notifications. Every seed user has the
 password `password123`.
 
