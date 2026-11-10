@@ -11,9 +11,9 @@
 --   cap 1  users 1-2 are sellers only, 4-10 and 12 buyers only,
 --          3 and 11 are both (role privileges)
 --   cap 2  auctions with and without a reserve price, every itemCondition
---          value, multi-category items, multiple images per item
---   cap 3  12 categories, 20 auctions spread across them for search,
---          browsing and re-sorting
+--          value, multiple images per item
+--   cap 3  all twelve categories are populated and 20 auctions are spread
+--          across them for search, browsing and re-sorting
 --   cap 4  auctions 1-5 have already ended (4 of them met their reserve and
 --          have a winner; auction 4 did NOT meet its reserve, so it has a
 --          highest bidder but no sale); auctions 6-7 end within the hour,
@@ -24,15 +24,13 @@
 --          something real to find:
 --            photography/collectibles - users 4, 8, 9
 --            computing/electronics    - users 5, 10, 12
---            instruments             - users 6, 7
+--            instruments              - users 6, 7
 
 DELETE FROM Notification;
 DELETE FROM Bid;
-DELETE FROM Watchlist;
+DELETE FROM AuctionWatchlist;
 DELETE FROM AuctionImage;
-DELETE FROM AuctionCategory;
 DELETE FROM Auction;
-DELETE FROM Category;
 DELETE FROM User;
 
 -- ---------------------------------------------------------------------------
@@ -53,114 +51,75 @@ INSERT INTO User (userId, username, email, firstName, lastName, passwordHash, is
 (12, 'liam_odonnell',  'liam.odonnell@example.com',  'Liam',   'Odonnell', '$2y$12$aoE9miElk/Ks0hbKgpS0s.Nzvq8gWLpTNVDHylOdBFFkQseCwIPGS', FALSE, TRUE);
 
 -- ---------------------------------------------------------------------------
--- Categories
--- ---------------------------------------------------------------------------
-INSERT INTO Category (categoryId, categoryName) VALUES
-(1,  'Electronics'),
-(2,  'Computing'),
-(3,  'Photography'),
-(4,  'Musical Instruments'),
-(5,  'Books'),
-(6,  'Collectibles'),
-(7,  'Furniture'),
-(8,  'Fashion'),
-(9,  'Sports Equipment'),
-(10, 'Home and Garden'),
-(11, 'Toys and Games'),
-(12, 'Art');
-
--- ---------------------------------------------------------------------------
 -- Auctions
 --   1-5   ended   (1, 2, 3, 5 met reserve and have a winner; 4 did not)
 --   6-7   end within the hour
 --   8-20  open
+--
+-- Every one of the twelve ENUM values carries at least one auction so category
+-- browsing is never empty.
 -- ---------------------------------------------------------------------------
-INSERT INTO Auction (auctionId, title, itemCondition, itemDescription, startingPrice, reservePrice, startDate, endDate, sellerId) VALUES
-(1, 'Vintage Nikon FM2 35mm SLR Body', 'good',
+INSERT INTO Auction (auctionId, category, title, itemCondition, itemDescription, startingPrice, reservePrice, startDate, endDate, sellerId) VALUES
+(1, 'Photography', 'Vintage Nikon FM2 35mm SLR Body', 'good',
  'Fully mechanical 35mm film body from the mid 1980s. Shutter fires accurately at all speeds and the meter responds correctly with a fresh battery. Light seals were replaced last year. Brassing on the top plate edges and a small dent on the baseplate, neither affecting use. Body only, no lens.',
  80.00, 150.00, NOW() - INTERVAL 21 DAY, NOW() - INTERVAL 7 DAY, 1),
-(2, 'ThinkPad X1 Carbon Gen 9, 16GB RAM, 512GB SSD', 'excellent',
+(2, 'Computing', 'ThinkPad X1 Carbon Gen 9, 16GB RAM, 512GB SSD', 'excellent',
  'Core i7 1165G7, 16GB soldered RAM, 512GB NVMe drive, 14 inch 1920x1200 matte display. Battery holds roughly six hours. Keyboard and trackpad show no wear. Comes with the original 65W USB-C charger. Windows removed, ships with no operating system installed.',
  250.00, 400.00, NOW() - INTERVAL 20 DAY, NOW() - INTERVAL 5 DAY, 2),
-(3, 'Squier Stratocaster Electric Guitar, Sunburst', 'good',
+(3, 'Musical Instruments', 'Squier Stratocaster Electric Guitar, Sunburst', 'good',
  'Affinity series Stratocaster in three colour sunburst. Neck is straight, frets have plenty of life, electronics are quiet across all five pickup positions. Some buckle rash on the back of the body and a chip on the lower horn. Set up with 0.009 gauge strings. No case.',
  120.00, NULL, NOW() - INTERVAL 18 DAY, NOW() - INTERVAL 4 DAY, 3),
-(4, 'First Edition Dune Hardback, 1965', 'fair',
+(4, 'Books', 'First Edition Dune Hardback, 1965', 'fair',
  'Chilton Books first edition, first printing. Boards are solid and the binding is tight, but the dust jacket has chips at the head of the spine and a two centimetre closed tear on the rear panel. Previous owner bookplate on the front pastedown. No foxing to the text block.',
  400.00, 900.00, NOW() - INTERVAL 25 DAY, NOW() - INTERVAL 10 DAY, 1),
-(5, 'Lounge Chair and Ottoman, Mid Century Replica', 'good',
+(5, 'Furniture', 'Lounge Chair and Ottoman, Mid Century Replica', 'good',
  'Walnut veneer shells with black aniline leather cushions. Replica rather than an original, assembled from a kit and used in a home office for four years. One shell has a hairline mark near the armrest mount. All fixings present and the chair sits level.',
  200.00, 300.00, NOW() - INTERVAL 15 DAY, NOW() - INTERVAL 2 DAY, 11),
-(6, 'Sony WH-1000XM4 Wireless Headphones', 'excellent',
+(6, 'Electronics', 'Sony WH-1000XM4 Wireless Headphones', 'excellent',
  'Noise cancelling over-ear headphones in black. Pads are intact with no flaking, headband has no cracks. Pairs reliably with two devices at once. Includes the original hard case, USB-C cable and 3.5mm cable. Battery still runs well past twenty hours per charge.',
  90.00, 120.00, NOW() - INTERVAL 3 DAY, NOW() + INTERVAL 20 MINUTE, 2),
-(7, 'Canon EF 50mm f1.8 STM Lens', 'new',
+(7, 'Photography', 'Canon EF 50mm f1.8 STM Lens', 'new',
  'Unopened retail box, bought as a spare and never used. Stepping motor focus, seven blade aperture, 0.35m minimum focus distance. Fits all Canon EF and EF-S bodies. Front and rear caps included, lens hood is not.',
  60.00, NULL, NOW() - INTERVAL 2 DAY, NOW() + INTERVAL 50 MINUTE, 1),
-(8, 'iPad Air 5th Generation, 64GB, Wi-Fi', 'excellent',
+(8, 'Electronics', 'iPad Air 5th Generation, 64GB, Wi-Fi', 'excellent',
  'M1 iPad Air in space grey, 64GB, Wi-Fi only. Screen has been under a glass protector since new and is unmarked. Battery health reported as 94 percent. Factory reset and removed from the previous owner account. Charger and cable included.',
  220.00, 300.00, NOW() - INTERVAL 1 DAY, NOW() + INTERVAL 2 DAY, 2),
-(9, 'Yamaha P-45 Digital Piano, 88 Keys', 'good',
+(9, 'Musical Instruments', 'Yamaha P-45 Digital Piano, 88 Keys', 'good',
  'Full size 88 key graded hammer standard action, ten voices, built in metronome. All keys sound evenly with no dead notes. Cabinet has a few scuffs from transport. Includes sustain pedal, music rest and the original power adapter. Stand not included.',
  180.00, 250.00, NOW() - INTERVAL 2 DAY, NOW() + INTERVAL 3 DAY, 3),
-(10, 'Keychron K2 Mechanical Keyboard, Brown Switches', 'good',
+(10, 'Computing', 'Keychron K2 Mechanical Keyboard, Brown Switches', 'good',
  'Seventy five percent layout, hot swappable Gateron brown switches, white backlight, works wired over USB-C or wireless over Bluetooth. Three keycaps have been replaced with blanks. Battery holds a full week of use. Includes the keycap puller and switch puller.',
  45.00, NULL, NOW() - INTERVAL 1 DAY, NOW() + INTERVAL 4 DAY, 11),
-(11, 'Olympus OM-1 with 50mm f1.4 Zuiko', 'fair',
+(11, 'Photography', 'Olympus OM-1 with 50mm f1.4 Zuiko', 'fair',
  'Early OM-1 body paired with a 50mm f1.4 Zuiko. Shutter works at all speeds but the meter is dead and will need the usual battery conversion. Prism shows mild silvering loss at the edges. The lens glass is clear with no fungus, though the focus ring is stiff.',
  70.00, 110.00, NOW() - INTERVAL 4 DAY, NOW() + INTERVAL 5 DAY, 1),
-(12, 'Discworld Paperback Collection, 28 Volumes', 'good',
+(12, 'Books', 'Discworld Paperback Collection, 28 Volumes', 'good',
  'Twenty eight Corgi paperbacks spanning Colour of Magic through Thief of Time. Spines are creased and several have sun fading, but every volume is complete and readable with no loose pages. Sold as one lot, collection preferred due to weight.',
  55.00, NULL, NOW() - INTERVAL 3 DAY, NOW() + INTERVAL 6 DAY, 3),
-(13, 'Teak Sideboard, Danish Design, 1960s', 'good',
+(13, 'Furniture', 'Teak Sideboard, Danish Design, 1960s', 'good',
  'Four foot teak sideboard with three drawers and a sliding door cabinet. Original handles and legs. The top has been oiled recently and shows two faint ring marks. Drawers run smoothly on their original runners. Back panel has one small repair.',
  150.00, 220.00, NOW() - INTERVAL 5 DAY, NOW() + INTERVAL 7 DAY, 11),
-(14, 'Barbour Bedale Waxed Jacket, Size M', 'excellent',
+(14, 'Fashion', 'Barbour Bedale Waxed Jacket, Size M', 'excellent',
  'Olive waxed cotton Bedale, size medium, rewaxed this autumn so the finish is even throughout. Corduroy collar is unworn, all studs and the main zip run freely. Both hand warmer pockets intact. No rips, no re-proofing needed for at least a season.',
  60.00, 90.00, NOW() - INTERVAL 2 DAY, NOW() + INTERVAL 2 DAY, 2),
-(15, 'Wilson Pro Staff Tennis Racket, Grip 3', 'good',
+(15, 'Sports Equipment', 'Wilson Pro Staff Tennis Racket, Grip 3', 'good',
  'Ninety seven square inch head, strung at fifty two pounds with a hybrid setup about a month ago. Grip 3 handle with a fresh overgrip. Paint chips around the bumper guard from normal court contact. Frame is true with no cracks.',
  35.00, NULL, NOW() - INTERVAL 1 DAY, NOW() + INTERVAL 3 DAY, 1),
-(16, 'Bosch Cordless Drill Set, 18V, Two Batteries', 'new',
+(16, 'Home and Garden', 'Bosch Cordless Drill Set, 18V, Two Batteries', 'new',
  'Sealed box containing the 18V combi drill, two 2.0Ah batteries, fast charger and a forty piece bit set in a carry case. Bought in a sale and surplus to a finished renovation. Full manufacturer warranty paperwork included.',
  50.00, 70.00, NOW() - INTERVAL 2 DAY, NOW() + INTERVAL 4 DAY, 11),
-(17, 'LEGO Technic Bugatti Chiron 42083', 'new',
+(17, 'Toys and Games', 'LEGO Technic Bugatti Chiron 42083', 'new',
  'Sealed set, 3599 pieces, outer box has shelf wear at two corners but has never been opened. Includes the exclusive collector booklet. Retired set, discontinued by the manufacturer. Stored flat in a smoke free home.',
  200.00, 280.00, NOW() - INTERVAL 6 DAY, NOW() + INTERVAL 8 DAY, 3),
-(18, 'Signed Lithograph Print, Numbered 12 of 150', 'excellent',
+(18, 'Art', 'Signed Lithograph Print, Numbered 12 of 150', 'excellent',
  'Limited edition lithograph on heavy cotton rag paper, pencil signed and numbered 12 of 150 in the lower margin. Sheet measures fifty by seventy centimetres. Never framed, stored flat in archival tissue. Certificate of authenticity included.',
  500.00, 1200.00, NOW() - INTERVAL 8 DAY, NOW() + INTERVAL 10 DAY, 1),
-(19, 'Raspberry Pi 5 8GB Starter Kit', 'new',
+(19, 'Computing', 'Raspberry Pi 5 8GB Starter Kit', 'new',
  'Raspberry Pi 5 with 8GB RAM, official 27W USB-C supply, active cooler, aluminium case and a 64GB A2 card preloaded with Raspberry Pi OS. All parts still in their original packaging inside the kit box.',
  55.00, NULL, NOW() - INTERVAL 1 DAY, NOW() + INTERVAL 1 DAY, 2),
-(20, 'Rolleiflex 2.8F Twin Lens Reflex Camera', 'good',
+(20, 'Collectibles', 'Rolleiflex 2.8F Twin Lens Reflex Camera', 'good',
  'Planar 80mm f2.8 taking lens, both lenses clear with no separation or fungus. Shutter speeds are accurate from one second to one five hundredth. Meter is non functional, which is common for this model. Original leather case is included but the strap has perished.',
  600.00, 950.00, NOW() - INTERVAL 10 DAY, NOW() + INTERVAL 12 DAY, 1);
-
--- ---------------------------------------------------------------------------
--- Auction categories (several items sit in more than one category)
--- ---------------------------------------------------------------------------
-INSERT INTO AuctionCategory (auctionId, categoryId) VALUES
-(1,3),(1,6),
-(2,2),(2,1),
-(3,4),
-(4,5),(4,6),
-(5,7),
-(6,1),
-(7,3),
-(8,1),(8,2),
-(9,4),
-(10,2),
-(11,3),(11,6),
-(12,5),
-(13,7),(13,6),
-(14,8),
-(15,9),
-(16,10),
-(17,11),(17,6),
-(18,12),(18,6),
-(19,2),(19,1),
-(20,3),(20,6);
 
 -- ---------------------------------------------------------------------------
 -- Auction images. Paths only - no binaries are committed to the repo.
@@ -197,14 +156,15 @@ INSERT INTO AuctionImage (imageId, imagePath, displayOrder, uploadedAt, auctionI
 
 -- ---------------------------------------------------------------------------
 -- Bids. Ascending per auction, each timestamped inside that auction window.
--- No seller ever bids on their own listing.
+-- No seller ever bids on their own listing. Amounts are strictly increasing
+-- within an auction, which also satisfies uq_bid_auction (auctionId, bidAmount).
 --
 -- Interest clusters for collaborative filtering (E6):
 --   photography / collectibles : users 4, 8, 9
 --   computing / electronics    : users 5, 10, 12
 --   instruments                : users 6, 7
 -- ---------------------------------------------------------------------------
-INSERT INTO Bid (bidId, createdAt, amount, buyerId, auctionId) VALUES
+INSERT INTO Bid (bidId, createdAt, bidAmount, buyerId, auctionId) VALUES
 -- auction 1, ended, user 4 wins at 185.00 (reserve 150.00 met)
 (1,  NOW() - INTERVAL 19 DAY,  85.00,  4, 1),
 (2,  NOW() - INTERVAL 18 DAY,  95.00,  8, 1),
@@ -302,7 +262,7 @@ INSERT INTO Bid (bidId, createdAt, amount, buyerId, auctionId) VALUES
 -- ---------------------------------------------------------------------------
 -- Watchlists (E5). Some watchers have bid, some are only watching.
 -- ---------------------------------------------------------------------------
-INSERT INTO Watchlist (userId, auctionId) VALUES
+INSERT INTO AuctionWatchlist (userId, auctionId) VALUES
 (3,15),(3,16),
 (4,7),(4,11),(4,12),(4,20),
 (5,8),(5,10),(5,19),
@@ -321,36 +281,115 @@ INSERT INTO Watchlist (userId, auctionId) VALUES
 -- Three delivery states are represented:
 --   delivered and seen, delivered and unseen, and not yet delivered.
 -- Auction 4 produces no sold/bought pair because its reserve was not met.
+--
+-- notificationTitle and notificationMessage are stored as rendered text, so a
+-- notification keeps the wording it was sent with even if the item is edited
+-- or the message wording changes later. Titles stay within VARCHAR(80).
 -- ---------------------------------------------------------------------------
-INSERT INTO Notification (notificationId, notificationType, createdAt, deliveredAt, seenAt, userId, auctionId, bidId) VALUES
+INSERT INTO Notification (notificationId, notificationType, notificationTitle, notificationMessage, createdAt, deliveredAt, seenAt, userId, auctionId, bidId) VALUES
 -- outcome confirmations for the four ended auctions that met their reserve
-(1,  'sold',   NOW() - INTERVAL 7 DAY,  NOW() - INTERVAL 7 DAY,  NOW() - INTERVAL 6 DAY,  1,  1,    NULL),
-(2,  'bought', NOW() - INTERVAL 7 DAY,  NOW() - INTERVAL 7 DAY,  NOW() - INTERVAL 7 DAY,  4,  1,    NULL),
-(3,  'sold',   NOW() - INTERVAL 5 DAY,  NOW() - INTERVAL 5 DAY,  NOW() - INTERVAL 5 DAY,  2,  2,    NULL),
-(4,  'bought', NOW() - INTERVAL 5 DAY,  NOW() - INTERVAL 5 DAY,  NULL,                    5,  2,    NULL),
-(5,  'sold',   NOW() - INTERVAL 4 DAY,  NOW() - INTERVAL 4 DAY,  NOW() - INTERVAL 3 DAY,  3,  3,    NULL),
-(6,  'bought', NOW() - INTERVAL 4 DAY,  NOW() - INTERVAL 4 DAY,  NULL,                    6,  3,    NULL),
-(7,  'sold',   NOW() - INTERVAL 2 DAY,  NOW() - INTERVAL 2 DAY,  NOW() - INTERVAL 1 DAY,  11, 5,    NULL),
-(8,  'bought', NOW() - INTERVAL 2 DAY,  NOW() - INTERVAL 2 DAY,  NOW() - INTERVAL 2 DAY,  7,  5,    NULL),
+(1,  'sold',
+ 'Your listing sold: Vintage Nikon FM2 35mm SLR Body',
+ 'Your auction for Vintage Nikon FM2 35mm SLR Body closed at 185.00. The reserve of 150.00 was met and the winning bidder is dmitri_laurent. Arrange dispatch from your listings page.',
+ NOW() - INTERVAL 7 DAY,  NOW() - INTERVAL 7 DAY,  NOW() - INTERVAL 6 DAY,  1,  1,    NULL),
+(2,  'bought',
+ 'You won: Vintage Nikon FM2 35mm SLR Body',
+ 'Congratulations, you won Vintage Nikon FM2 35mm SLR Body with a bid of 185.00. The seller alice_mercer will be in touch about dispatch.',
+ NOW() - INTERVAL 7 DAY,  NOW() - INTERVAL 7 DAY,  NOW() - INTERVAL 7 DAY,  4,  1,    NULL),
+(3,  'sold',
+ 'Your listing sold: ThinkPad X1 Carbon Gen 9',
+ 'Your auction for ThinkPad X1 Carbon Gen 9, 16GB RAM, 512GB SSD closed at 430.00. The reserve of 400.00 was met and the winning bidder is elena_pappas. Arrange dispatch from your listings page.',
+ NOW() - INTERVAL 5 DAY,  NOW() - INTERVAL 5 DAY,  NOW() - INTERVAL 5 DAY,  2,  2,    NULL),
+(4,  'bought',
+ 'You won: ThinkPad X1 Carbon Gen 9, 16GB RAM, 512GB SSD',
+ 'Congratulations, you won ThinkPad X1 Carbon Gen 9, 16GB RAM, 512GB SSD with a bid of 430.00. The seller ben_koch will be in touch about dispatch.',
+ NOW() - INTERVAL 5 DAY,  NOW() - INTERVAL 5 DAY,  NULL,                    5,  2,    NULL),
+(5,  'sold',
+ 'Your listing sold: Squier Stratocaster Electric Guitar',
+ 'Your auction for Squier Stratocaster Electric Guitar, Sunburst closed at 165.00. This listing had no reserve, so the highest bidder femi_adeyemi wins. Arrange dispatch from your listings page.',
+ NOW() - INTERVAL 4 DAY,  NOW() - INTERVAL 4 DAY,  NOW() - INTERVAL 3 DAY,  3,  3,    NULL),
+(6,  'bought',
+ 'You won: Squier Stratocaster Electric Guitar, Sunburst',
+ 'Congratulations, you won Squier Stratocaster Electric Guitar, Sunburst with a bid of 165.00. The seller cara_whitfield will be in touch about dispatch.',
+ NOW() - INTERVAL 4 DAY,  NOW() - INTERVAL 4 DAY,  NULL,                    6,  3,    NULL),
+(7,  'sold',
+ 'Your listing sold: Lounge Chair and Ottoman',
+ 'Your auction for Lounge Chair and Ottoman, Mid Century Replica closed at 340.00. The reserve of 300.00 was met and the winning bidder is grace_hollis. Arrange dispatch from your listings page.',
+ NOW() - INTERVAL 2 DAY,  NOW() - INTERVAL 2 DAY,  NOW() - INTERVAL 1 DAY,  11, 5,    NULL),
+(8,  'bought',
+ 'You won: Lounge Chair and Ottoman, Mid Century Replica',
+ 'Congratulations, you won Lounge Chair and Ottoman, Mid Century Replica with a bid of 340.00. The seller kira_sandoval will be in touch about dispatch.',
+ NOW() - INTERVAL 2 DAY,  NOW() - INTERVAL 2 DAY,  NOW() - INTERVAL 2 DAY,  7,  5,    NULL),
 -- outbid alerts on the ended auction 1
-(9,  'outbid', NOW() - INTERVAL 18 DAY, NOW() - INTERVAL 18 DAY, NOW() - INTERVAL 18 DAY, 4,  NULL, 1),
-(10, 'outbid', NOW() - INTERVAL 16 DAY, NOW() - INTERVAL 16 DAY, NOW() - INTERVAL 15 DAY, 8,  NULL, 2),
-(11, 'outbid', NOW() - INTERVAL 14 DAY, NOW() - INTERVAL 14 DAY, NOW() - INTERVAL 14 DAY, 4,  NULL, 3),
-(12, 'outbid', NOW() - INTERVAL 12 DAY, NOW() - INTERVAL 12 DAY, NULL,                    9,  NULL, 4),
-(13, 'outbid', NOW() - INTERVAL 9 DAY,  NOW() - INTERVAL 9 DAY,  NOW() - INTERVAL 8 DAY,  8,  NULL, 5),
+(9,  'outbid',
+ 'You have been outbid on Vintage Nikon FM2 35mm SLR Body',
+ 'Your bid of 85.00 on Vintage Nikon FM2 35mm SLR Body has been beaten. The highest bid is now 95.00. Place a higher bid before the auction ends.',
+ NOW() - INTERVAL 18 DAY, NOW() - INTERVAL 18 DAY, NOW() - INTERVAL 18 DAY, 4,  NULL, 1),
+(10, 'outbid',
+ 'You have been outbid on Vintage Nikon FM2 35mm SLR Body',
+ 'Your bid of 95.00 on Vintage Nikon FM2 35mm SLR Body has been beaten. The highest bid is now 110.00. Place a higher bid before the auction ends.',
+ NOW() - INTERVAL 16 DAY, NOW() - INTERVAL 16 DAY, NOW() - INTERVAL 15 DAY, 8,  NULL, 2),
+(11, 'outbid',
+ 'You have been outbid on Vintage Nikon FM2 35mm SLR Body',
+ 'Your bid of 110.00 on Vintage Nikon FM2 35mm SLR Body has been beaten. The highest bid is now 130.00. Place a higher bid before the auction ends.',
+ NOW() - INTERVAL 14 DAY, NOW() - INTERVAL 14 DAY, NOW() - INTERVAL 14 DAY, 4,  NULL, 3),
+(12, 'outbid',
+ 'You have been outbid on Vintage Nikon FM2 35mm SLR Body',
+ 'Your bid of 130.00 on Vintage Nikon FM2 35mm SLR Body has been beaten. The highest bid is now 155.00. Place a higher bid before the auction ends.',
+ NOW() - INTERVAL 12 DAY, NOW() - INTERVAL 12 DAY, NULL,                    9,  NULL, 4),
+(13, 'outbid',
+ 'You have been outbid on Vintage Nikon FM2 35mm SLR Body',
+ 'Your bid of 155.00 on Vintage Nikon FM2 35mm SLR Body has been beaten. The highest bid is now 185.00. Place a higher bid before the auction ends.',
+ NOW() - INTERVAL 9 DAY,  NOW() - INTERVAL 9 DAY,  NOW() - INTERVAL 8 DAY,  8,  NULL, 5),
 -- outbid alerts on auction 6, which is still running
-(14, 'outbid', NOW() - INTERVAL 1 DAY,  NOW() - INTERVAL 1 DAY,  NOW() - INTERVAL 1 DAY,  6,  NULL, 27),
-(15, 'outbid', NOW() - INTERVAL 12 HOUR,NOW() - INTERVAL 12 HOUR,NULL,                    8,  NULL, 28),
-(16, 'outbid', NOW() - INTERVAL 3 HOUR, NULL,                    NULL,                    6,  NULL, 29),
+(14, 'outbid',
+ 'You have been outbid on Sony WH-1000XM4 Wireless Headphones',
+ 'Your bid of 95.00 on Sony WH-1000XM4 Wireless Headphones has been beaten. The highest bid is now 105.00. Place a higher bid before the auction ends.',
+ NOW() - INTERVAL 1 DAY,  NOW() - INTERVAL 1 DAY,  NOW() - INTERVAL 1 DAY,  6,  NULL, 27),
+(15, 'outbid',
+ 'You have been outbid on Sony WH-1000XM4 Wireless Headphones',
+ 'Your bid of 105.00 on Sony WH-1000XM4 Wireless Headphones has been beaten. The highest bid is now 118.00. Place a higher bid before the auction ends.',
+ NOW() - INTERVAL 12 HOUR,NOW() - INTERVAL 12 HOUR,NULL,                    8,  NULL, 28),
+(16, 'outbid',
+ 'You have been outbid on Sony WH-1000XM4 Wireless Headphones',
+ 'Your bid of 118.00 on Sony WH-1000XM4 Wireless Headphones has been beaten. The highest bid is now 125.00. Place a higher bid before the auction ends.',
+ NOW() - INTERVAL 3 HOUR, NULL,                    NULL,                    6,  NULL, 29),
 -- outbid alerts on auction 7, which is still running
-(17, 'outbid', NOW() - INTERVAL 20 HOUR,NOW() - INTERVAL 20 HOUR,NOW() - INTERVAL 19 HOUR,9,  NULL, 31),
-(18, 'outbid', NOW() - INTERVAL 6 HOUR, NOW() - INTERVAL 6 HOUR, NULL,                    8,  NULL, 32),
-(19, 'outbid', NOW() - INTERVAL 2 HOUR, NULL,                    NULL,                    4,  NULL, 33),
+(17, 'outbid',
+ 'You have been outbid on Canon EF 50mm f1.8 STM Lens',
+ 'Your bid of 62.00 on Canon EF 50mm f1.8 STM Lens has been beaten. The highest bid is now 70.00. Place a higher bid before the auction ends.',
+ NOW() - INTERVAL 20 HOUR,NOW() - INTERVAL 20 HOUR,NOW() - INTERVAL 19 HOUR,9,  NULL, 31),
+(18, 'outbid',
+ 'You have been outbid on Canon EF 50mm f1.8 STM Lens',
+ 'Your bid of 70.00 on Canon EF 50mm f1.8 STM Lens has been beaten. The highest bid is now 78.00. Place a higher bid before the auction ends.',
+ NOW() - INTERVAL 6 HOUR, NOW() - INTERVAL 6 HOUR, NULL,                    8,  NULL, 32),
+(19, 'outbid',
+ 'You have been outbid on Canon EF 50mm f1.8 STM Lens',
+ 'Your bid of 78.00 on Canon EF 50mm f1.8 STM Lens has been beaten. The highest bid is now 85.00. Place a higher bid before the auction ends.',
+ NOW() - INTERVAL 2 HOUR, NULL,                    NULL,                    4,  NULL, 33),
 -- outbid alerts on auction 8
-(20, 'outbid', NOW() - INTERVAL 14 HOUR,NOW() - INTERVAL 14 HOUR,NOW() - INTERVAL 13 HOUR,5,  NULL, 35),
-(21, 'outbid', NOW() - INTERVAL 5 HOUR, NOW() - INTERVAL 5 HOUR, NULL,                    12, NULL, 36),
-(22, 'outbid', NOW() - INTERVAL 1 HOUR, NULL,                    NULL,                    5,  NULL, 37),
+(20, 'outbid',
+ 'You have been outbid on iPad Air 5th Generation, 64GB, Wi-Fi',
+ 'Your bid of 225.00 on iPad Air 5th Generation, 64GB, Wi-Fi has been beaten. The highest bid is now 245.00. Place a higher bid before the auction ends.',
+ NOW() - INTERVAL 14 HOUR,NOW() - INTERVAL 14 HOUR,NOW() - INTERVAL 13 HOUR,5,  NULL, 35),
+(21, 'outbid',
+ 'You have been outbid on iPad Air 5th Generation, 64GB, Wi-Fi',
+ 'Your bid of 245.00 on iPad Air 5th Generation, 64GB, Wi-Fi has been beaten. The highest bid is now 270.00. Place a higher bid before the auction ends.',
+ NOW() - INTERVAL 5 HOUR, NOW() - INTERVAL 5 HOUR, NULL,                    12, NULL, 36),
+(22, 'outbid',
+ 'You have been outbid on iPad Air 5th Generation, 64GB, Wi-Fi',
+ 'Your bid of 270.00 on iPad Air 5th Generation, 64GB, Wi-Fi has been beaten. The highest bid is now 295.00. Place a higher bid before the auction ends.',
+ NOW() - INTERVAL 1 HOUR, NULL,                    NULL,                    5,  NULL, 37),
 -- outbid alerts on auction 20
-(23, 'outbid', NOW() - INTERVAL 7 DAY,  NOW() - INTERVAL 7 DAY,  NOW() - INTERVAL 7 DAY,  8,  NULL, 70),
-(24, 'outbid', NOW() - INTERVAL 4 DAY,  NOW() - INTERVAL 4 DAY,  NOW() - INTERVAL 3 DAY,  4,  NULL, 71),
-(25, 'outbid', NOW() - INTERVAL 1 DAY,  NOW() - INTERVAL 1 DAY,  NULL,                    9,  NULL, 72);
+(23, 'outbid',
+ 'You have been outbid on Rolleiflex 2.8F Twin Lens Reflex Camera',
+ 'Your bid of 620.00 on Rolleiflex 2.8F Twin Lens Reflex Camera has been beaten. The highest bid is now 700.00. Place a higher bid before the auction ends.',
+ NOW() - INTERVAL 7 DAY,  NOW() - INTERVAL 7 DAY,  NOW() - INTERVAL 7 DAY,  8,  NULL, 70),
+(24, 'outbid',
+ 'You have been outbid on Rolleiflex 2.8F Twin Lens Reflex Camera',
+ 'Your bid of 700.00 on Rolleiflex 2.8F Twin Lens Reflex Camera has been beaten. The highest bid is now 810.00. Place a higher bid before the auction ends.',
+ NOW() - INTERVAL 4 DAY,  NOW() - INTERVAL 4 DAY,  NOW() - INTERVAL 3 DAY,  4,  NULL, 71),
+(25, 'outbid',
+ 'You have been outbid on Rolleiflex 2.8F Twin Lens Reflex Camera',
+ 'Your bid of 810.00 on Rolleiflex 2.8F Twin Lens Reflex Camera has been beaten. The highest bid is now 880.00. Place a higher bid before the auction ends.',
+ NOW() - INTERVAL 1 DAY,  NOW() - INTERVAL 1 DAY,  NULL,                    9,  NULL, 72);
