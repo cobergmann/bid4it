@@ -59,7 +59,7 @@ CREATE TABLE
     Bid (
         bidId INT NOT NULL AUTO_INCREMENT,
         createdAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        bidAmount DECIMAL(10, 2) NOT NULL,
+        amount DECIMAL(10, 2) NOT NULL,
         buyerId INT NOT NULL,
         auctionId INT NOT NULL,
         PRIMARY KEY (bidId),
