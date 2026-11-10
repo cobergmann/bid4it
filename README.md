@@ -106,9 +106,9 @@ http://localhost:8081 once the containers are up. Sign in as `bid4it` with
 
 ## Seed data
 
-`seed.sql` populates 12 users, 12 categories, 20 auctions, 73 bids, 30
-watchlist entries and 25 notifications. Every seed user has the password
-`password123`.
+`seed.sql` populates 12 users, 20 auctions spread across all twelve categories,
+73 bids, 30 watchlist entries and 25 notifications. Every seed user has the
+password `password123`.
 
 All timestamps are relative to `NOW()`, so the data is demo-ready whenever it
 is loaded. The set deliberately includes:
@@ -117,7 +117,7 @@ is loaded. The set deliberately includes:
 - four ended auctions with a winner, plus one whose reserve was not met
 - two auctions ending within the hour, for demonstrating a live bid
 - auctions with and without a reserve price, and every `itemCondition` value
-- items in more than one category, and items with several images
+- at least one auction in every category, and items with several images
 - notifications in all three states: seen, delivered but unseen, and pending
 - bidders clustered by interest, so collaborative filtering has real overlaps
 
