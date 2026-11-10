@@ -16,7 +16,20 @@ CREATE TABLE
 CREATE TABLE
     Auction (
         auctionId INT NOT NULL AUTO_INCREMENT,
-        category ENUM ('Gardening', 'Kitchen', 'Cars') NOT NULL, -- TODO add categories
+        category ENUM (
+            'Electronics',
+            'Computing',
+            'Photography',
+            'Musical Instruments',
+            'Books',
+            'Collectibles',
+            'Furniture',
+            'Fashion',
+            'Sports Equipment',
+            'Home and Garden',
+            'Toys and Games',
+            'Art'
+        ) NOT NULL,
         title VARCHAR(80) NOT NULL, -- a title should be no longer than 80 chars
         itemCondition ENUM ('new', 'excellent', 'good', 'fair', 'bad') NOT NULL,
         itemDescription TEXT NOT NULL,
