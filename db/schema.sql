@@ -16,6 +16,7 @@ CREATE TABLE
 CREATE TABLE
     Auction (
         auctionId INT NOT NULL AUTO_INCREMENT,
+        category ENUM ('Gardening', 'Kitchen', 'Cars') NOT NULL, -- TODO add categories
         title VARCHAR(80) NOT NULL, -- a title should be no longer than 80 chars
         itemCondition ENUM ('new', 'excellent', 'good', 'fair', 'bad') NOT NULL,
         itemDescription TEXT NOT NULL,
@@ -31,23 +32,6 @@ CREATE TABLE
         CONSTRAINT chk_auction_enddate CHECK (endDate > startDate), -- auction must be available positive time
         -- application logic: a running auction without a sellerId is closed automatically
         CONSTRAINT fk_auction_seller FOREIGN KEY (sellerId) REFERENCES User (userId) ON DELETE SET NULL -- closed auctions can lose their seller
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-
-CREATE TABLE
-    Category (
-        categoryId INT NOT NULL AUTO_INCREMENT,
-        categoryName VARCHAR(50) NOT NULL,
-        PRIMARY KEY (categoryId),
-        UNIQUE KEY uq_category_categoryname (categoryName)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-
-CREATE TABLE
-    AuctionCategory ( -- for an auction to have multiple categories
-        auctionId INT NOT NULL,
-        categoryId INT NOT NULL,
-        PRIMARY KEY (auctionId, categoryId),
-        CONSTRAINT fk_auctioncategory_auction FOREIGN KEY (auctionId) REFERENCES Auction (auctionId) ON DELETE CASCADE,
-        CONSTRAINT fk_auctioncategory_category FOREIGN KEY (categoryId) REFERENCES Category (categoryId) ON DELETE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE
