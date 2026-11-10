@@ -157,14 +157,14 @@ INSERT INTO AuctionImage (imageId, imagePath, displayOrder, uploadedAt, auctionI
 -- ---------------------------------------------------------------------------
 -- Bids. Ascending per auction, each timestamped inside that auction window.
 -- No seller ever bids on their own listing. Amounts are strictly increasing
--- within an auction, which also satisfies uq_bid_auction (auctionId, bidAmount).
+-- within an auction, which also satisfies uq_bid_auction (auctionId, amount).
 --
 -- Interest clusters for collaborative filtering (E6):
 --   photography / collectibles : users 4, 8, 9
 --   computing / electronics    : users 5, 10, 12
 --   instruments                : users 6, 7
 -- ---------------------------------------------------------------------------
-INSERT INTO Bid (bidId, createdAt, bidAmount, buyerId, auctionId) VALUES
+INSERT INTO Bid (bidId, createdAt, amount, buyerId, auctionId) VALUES
 -- auction 1, ended, user 4 wins at 185.00 (reserve 150.00 met)
 (1,  NOW() - INTERVAL 19 DAY,  85.00,  4, 1),
 (2,  NOW() - INTERVAL 18 DAY,  95.00,  8, 1),
