@@ -47,7 +47,7 @@ CREATE TABLE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE
-    Watchlist (
+    AuctionWatchlist (
         userId INT NOT NULL,
         auctionId INT NOT NULL,
         PRIMARY KEY (userId, auctionId),
@@ -59,7 +59,7 @@ CREATE TABLE
     Bid (
         bidId INT NOT NULL AUTO_INCREMENT,
         createdAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        amount DECIMAL(10, 2) NOT NULL,
+        bidAmount DECIMAL(10, 2) NOT NULL,
         buyerId INT NOT NULL,
         auctionId INT NOT NULL,
         PRIMARY KEY (bidId),
@@ -74,6 +74,8 @@ CREATE TABLE
     Notification (
         notificationId INT NOT NULL AUTO_INCREMENT,
         notificationType ENUM ('sold', 'bought', 'outbid') NOT NULL,
+        notificationTitle VARCHAR(80) NOT NULL, -- a title should be no longer than 80 chars
+        notificationMessage TEXT NOT NULL,
         createdAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
         deliveredAt DATETIME,
         seenAt DATETIME,
