@@ -78,15 +78,31 @@
 
     <!-- Bidding form -->
     <form method="POST" action="place_bid.php">
-      <div class="input-group">
-        <div class="input-group-prepend">
-          <span class="input-group-text">£</span>
-        </div>
-	    <input type="number" class="form-control" id="bid">
+
+     <input type="hidden"
+         name="auctionId"
+         value="<?php echo((int)$item_id); ?>">
+
+    <div class="input-group">
+      <div class="input-group-prepend">
+        <span class="input-group-text">£</span>
       </div>
-      <button type="submit" class="btn btn-primary form-control">Place bid</button>
-    </form>
-<?php endif ?>
+
+      <input type="number"
+            class="form-control"
+            id="bid"
+            name="amount"
+            step="0.01"
+            min="0.01"
+            required>
+    </div>
+
+    <button type="submit" class="btn btn-primary form-control">
+      Place bid
+    </button>
+  </form>
+
+  <?php endif; ?>
 
   
   </div> <!-- End of right col with bidding info -->
