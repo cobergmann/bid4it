@@ -10,6 +10,8 @@ $email = strtolower(trim($_POST['email'] ?? ''));
 $password = $_POST['password'] ?? '';
 $passwordConfirmation = $_POST['passwordConfirmation'] ?? '';
 
+$oldInput = ['accountType' => $accountType, 'firstName' => $firstName, 'lastName' => $lastName, 'username' => $username, 'email' => $email];
+$_SESSION['oldInput'] = $oldInput;
 $errors = [];
 
 if ($firstName === '') {
@@ -87,7 +89,7 @@ try {
     $stmt->execute([$username, $email, $firstName, $lastName, $passwordHash, (int) ($accountType === 'seller'), (int) ($accountType === 'buyer')]);
 } catch (PDOException $e) {  // only thrown if username/ email taken since above SELECT checks
     if ($e->errorInfo[1] === 1062) {
-        echo 'Error: This username or email is already taken.';
+        echo 'Error: This username or email was just taken.';
         exit;
     }
     throw $e;
