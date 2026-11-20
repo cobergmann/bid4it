@@ -28,3 +28,32 @@ function is_buyer()
 {
     return is_logged_in() && !empty($_SESSION['isBuyer']);
 }
+
+function require_login()
+{
+    if (!is_logged_in()) {
+        $_SESSION['flash'] = 'You need to be logged in.';
+        header('Location: index.php');
+        exit;
+    }
+}
+
+function require_seller()
+{
+    require_login();
+    if (!is_seller()) {
+        $_SESSION['flash'] = 'A seller account is required for this.';
+        header('Location: browse.php');
+        exit;
+    }
+}
+
+function require_buyer()
+{
+    require_login();
+    if (!is_buyer()) {
+        $_SESSION['flash'] = 'A buyer account is required for this.';
+        header('Location: browse.php');
+        exit;
+    }
+}
