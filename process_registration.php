@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/db_connection.php';
+require_once __DIR__ . '/auth.php';
 
 $accountType = $_POST['accountType'] ?? '';
 $firstName = trim($_POST['firstName'] ?? '');
@@ -96,6 +97,7 @@ try {
     throw $e;
 }
 
+$_SESSION['flash'] = 'Account created. You can now log in.';
 header('Location: index.php');
 exit;
 
