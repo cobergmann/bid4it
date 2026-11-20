@@ -13,73 +13,69 @@ $passwordConfirmation = $_POST['passwordConfirmation'] ?? '';
 $errors = [];
 
 if ($firstName === '') {
-    $errors[] = 'First name is required.';
+    $errors['firstName'] = 'First name is required.';
+} elseif (mb_strlen($firstName) > 50) {
+    $errors['firstName'] = 'First name cannot exceed 50 characters.';
 }
+
 if ($lastName === '') {
-    $errors[] = 'Last name is required.';
+    $errors['lastName'] = 'Last name is required.';
+} elseif (mb_strlen($lastName) > 50) {
+    $errors['lastName'] = 'Last name cannot exceed 50 characters.';
 }
+
 if ($username === '') {
-    $errors[] = 'Username is required.';
+    $errors['username'] = 'Username is required.';
+} elseif (mb_strlen($username) > 64) {
+    $errors['username'] = 'Username cannot exceed 64 characters.';
 }
+
 if ($email === '') {
-    $errors[] = 'Email is required.';
+    $errors['email'] = 'Email is required.';
+} elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+    $errors['email'] = 'Email is not valid.';
+} elseif (mb_strlen($email) > 255) {
+    $errors['email'] = 'Email cannot exceed 255 characters.';
 }
 
 if ($password === '') {
-    $errors[] = 'Password is required.';
+    $errors['password'] = 'Password is required.';
+} elseif (mb_strlen($password) < 8) {
+    $errors['password'] = 'Password must be at least 8 characters.';
 }
+
 if ($passwordConfirmation === '') {
-    $errors[] = 'Password confirmation is required.';
-}
-
-if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-    $errors[] = 'Email is not valid.';
-}
-
-if (mb_strlen($firstName) > 50) {
-    $errors[] = 'First name cannot exceed 50 characters.';
-}
-if (mb_strlen($lastName) > 50) {
-    $errors[] = 'Last name cannot exceed 50 characters.';
-}
-if (mb_strlen($username) > 64) {
-    $errors[] = 'Username cannot exceed 64 characters.';
-}
-if (mb_strlen($email) > 255) {
-    $errors[] = 'Email cannot exceed 255 characters.';
-}
-if (mb_strlen($password) < 8) {
-    $errors[] = 'Password must be at least 8 characters.';
-}
-
-if ($password !== $passwordConfirmation) {
-    $errors[] = 'Passwords do not match.';
+    $errors['passwordConfirmation'] = 'Password confirmation is required.';
+} elseif ($password !== $passwordConfirmation) {
+    $errors['passwordConfirmation'] = 'Passwords do not match.';
 }
 
 if (!in_array($accountType, ['buyer', 'seller'], true)) {
-    $errors[] = 'Invalid account type.';
+    $errors['accountType'] = 'Invalid account type.';
 }
 
-if (!$errors) {  // does not call if the input is known to be bad
+if (!isset($errors['email'])) {  // does not call if the input is known to be bad
     $query = 'SELECT 1 FROM User WHERE email = ?';
     $stmt = $pdo->prepare($query);
     $stmt->execute([$email]);
     $exists = $stmt->fetch(PDO::FETCH_ASSOC);
     if ($exists) {
-        $errors[] = 'Email already registered.';
+        $errors['email'] = 'Email already registered.';
     }
-
+}
+if (!isset($errors['username'])) {  // does not call if the input is known to be bad
     $query = 'SELECT 1 FROM User WHERE username = ?';
     $stmt = $pdo->prepare($query);
     $stmt->execute([$username]);
     $exists = $stmt->fetch(PDO::FETCH_ASSOC);
     if ($exists) {
-        $errors[] = 'Username already taken.';
+        $errors['username'] = 'Username already taken.';
     }
 }
 
 if ($errors) {
-    // TODO show all errors
+    $_SESSION['errors'] = $errors;
+    header('Location: register.php');
     exit;
 }
 
