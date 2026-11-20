@@ -1,4 +1,4 @@
-<?php include_once("header.php")?>
+<?php include_once ('header.php') ?>
 
 <div class="container">
 <h2 class="my-3">Register new account</h2>
@@ -20,16 +20,37 @@
 	</div>
   </div>
   <div class="form-group row">
+    <label for="firstName" class="col-sm-2 col-form-label text-right">First name</label>
+	  <div class="col-sm-10">
+      <input type="text" class="form-control" id="firstName" placeholder="firstName" name="text" maxlength="50">
+      <small id="firstNameHelp" class="form-text text-muted"><span class="text-danger">* Required.</span></small>
+	  </div>
+  </div>
+  <div class="form-group row">
+    <label for="lastName" class="col-sm-2 col-form-label text-right">Last name</label>
+	  <div class="col-sm-10">
+      <input type="text" class="form-control" id="lastName" placeholder="lastName" name="text" maxlength="50">
+      <small id="lastNameHelp" class="form-text text-muted"><span class="text-danger">* Required.</span></small>
+	  </div>
+  </div>
+  <div class="form-group row">
+    <label for="username" class="col-sm-2 col-form-label text-right">Username</label>
+	  <div class="col-sm-10">
+      <input type="text" class="form-control" id="username" placeholder="Username" name="text" maxlength="64">
+      <small id="usernameHelp" class="form-text text-muted"><span class="text-danger">* Required.</span></small>
+	  </div>
+  </div>
+  <div class="form-group row">
     <label for="email" class="col-sm-2 col-form-label text-right">Email</label>
-	<div class="col-sm-10">
-      <input type="text" class="form-control" id="email" placeholder="Email">
+	  <div class="col-sm-10">
+      <input type="text" class="form-control" id="email" placeholder="Email" name="text" maxlength="255">
       <small id="emailHelp" class="form-text text-muted"><span class="text-danger">* Required.</span></small>
-	</div>
+	  </div>
   </div>
   <div class="form-group row">
     <label for="password" class="col-sm-2 col-form-label text-right">Password</label>
     <div class="col-sm-10">
-      <input type="password" class="form-control" id="password" placeholder="Password">
+      <input type="password" class="form-control" id="password" placeholder="Password" name="password">
       <small id="passwordHelp" class="form-text text-muted"><span class="text-danger">* Required.</span></small>
     </div>
   </div>
@@ -49,4 +70,4 @@
 
 </div>
 
-<?php include_once("footer.php")?>
+<?php include_once ('footer.php') ?>
