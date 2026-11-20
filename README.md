@@ -46,15 +46,47 @@ database too, run `make db-down`.
 
 ## Sessions and authentication
 
-`auth.php` starts the session and provides `is_logged_in()`, `current_user()`,
-`is_seller()` and `is_buyer()`. `header.php` includes it, so any page with the
-header can call them.
+`auth.php` starts the session and provides four predicates — `is_logged_in()`,
+`current_user()`, `is_seller()` and `is_buyer()` — and three guards:
+`require_login()`, `require_seller()` and `require_buyer()`. `header.php`
+includes it, so any page with the header can call the predicates.
 
 The session holds `userId`, `username`, `isSeller` and `isBuyer`. A user can be
 both a seller and a buyer, so roles are two separate flags rather than one
 account type. It also carries `flash`, a one-shot notice that `header.php`
 prints as an alert and then clears, so a message survives a redirect but is
 gone on the page after.
+
+Access control lives in the guards, not in the navigation. `header.php` only
+hides links a user has no use for; the guards are what make a page
+unreachable. Each one redirects and then calls `exit`, and **the `exit` is the
+part that matters** — `header('Location: ...')` alone does not stop the
+script, so the page body still renders and is still sent. `require_login()`
+sets a flash and redirects to `index.php`, where the login modal lives; the
+two role guards redirect to `browse.php`. Both role guards call
+`require_login()` first, so a logged-out visitor is asked to log in rather
+than told they hold the wrong kind of account.
+
+A guard must run **before** `include_once 'header.php'`, because that file
+prints the doctype and no redirect is possible once any output has been sent.
+Guarded pages therefore require `auth.php` themselves instead of picking it up
+from the header. `create_auction.php`, `create_auction_result.php` and
+`mylistings.php` take `require_seller()`; `mybids.php`, `recommendations.php`
+and `place_bid.php` take `require_buyer()`. The POST targets are guarded as
+well as the pages that link to them, since `create_auction_result.php` and
+`place_bid.php` can be reached by a hand-written form whatever the navigation
+shows.
+
+`watchlist_funcs.php` is the one deliberate exception: it checks `is_buyer()`
+inline and echoes `failure` rather than calling `require_buyer()`. It is an
+AJAX endpoint, and a browser follows a redirect transparently, so a guard
+there would hand the whole of `index.php` to a callback expecting one word —
+and would strand a flash message in the session to surface later, unprompted,
+on an unrelated page. Because `is_buyer()` already implies `is_logged_in()`,
+the single check covers both refusals. An HTTP 403 would be more correct and
+less useful: jQuery routes it to the `error` callback in `listing.php`, which
+only logs to the console, whereas a plain `failure` reaches the branch that
+tells the user the click did not work.
 
 `login_result.php` looks the user up by email, checks the password with
 `password_verify()` and fills the session. `logout.php` clears it.
