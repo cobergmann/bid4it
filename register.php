@@ -36,7 +36,7 @@ unset($_SESSION['errors']);
   <div class="form-group row">
     <label for="firstName" class="col-sm-2 col-form-label text-right">First name</label>
 	  <div class="col-sm-10">
-      <input type="text" class="form-control <?= isset($errors['firstName']) ? 'is-invalid' : '' ?>" id="firstName" placeholder="firstName" name="firstName" maxlength="50" value="<?= $oldInput['firstName'] ?? '' ? $oldInput['firstName'] : '') ?>">
+      <input type="text" class="form-control <?= isset($errors['firstName']) ? 'is-invalid' : '' ?>" id="firstName" placeholder="firstName" name="firstName" maxlength="50" value="<?= ($oldInput['firstName'] ?? '') ? $oldInput['firstName'] : '' ?>">
       <small id="firstNameHelp" class="form-text text-muted"><span class="text-danger">* Required.</span></small>
       <?php
       if (isset($errors['firstName'])) {
@@ -50,7 +50,7 @@ unset($_SESSION['errors']);
   <div class="form-group row">
     <label for="lastName" class="col-sm-2 col-form-label text-right">Last name</label>
 	  <div class="col-sm-10">
-      <input type="text" class="form-control <?= isset($errors['lastName']) ? 'is-invalid' : '' ?>" id="lastName" placeholder="lastName" name="lastName" maxlength="50" value="<?= $oldInput['lastName'] ?? '' ? $oldInput['lastName'] : '') ?>">
+      <input type="text" class="form-control <?= isset($errors['lastName']) ? 'is-invalid' : '' ?>" id="lastName" placeholder="lastName" name="lastName" maxlength="50" value="<?= $oldInput['lastName'] ?? '' ? $oldInput['lastName'] : '' ?>">
       <small id="lastNameHelp" class="form-text text-muted"><span class="text-danger">* Required.</span></small>
       <?php
       if (isset($errors['lastName'])) {
@@ -64,7 +64,7 @@ unset($_SESSION['errors']);
   <div class="form-group row">
     <label for="username" class="col-sm-2 col-form-label text-right">Username</label>
 	  <div class="col-sm-10">
-      <input type="text" class="form-control <?= isset($errors['username']) ? 'is-invalid' : '' ?>" id="username" placeholder="Username" name="username" maxlength="64" value="<?= $oldInput['username'] ?? '' ? $oldInput['username'] : '') ?>">
+      <input type="text" class="form-control <?= isset($errors['username']) ? 'is-invalid' : '' ?>" id="username" placeholder="Username" name="username" maxlength="64" value="<?= $oldInput['username'] ?? '' ? $oldInput['username'] : '' ?>">
       <small id="usernameHelp" class="form-text text-muted"><span class="text-danger">* Required.</span></small>
       <?php
       if (isset($errors['username'])) {
@@ -78,7 +78,7 @@ unset($_SESSION['errors']);
   <div class="form-group row">
     <label for="email" class="col-sm-2 col-form-label text-right">Email</label>
 	  <div class="col-sm-10">
-      <input type="text" class="form-control <?= isset($errors['email']) ? 'is-invalid' : '' ?>" id="email" placeholder="Email" name="email" maxlength="255" value="<?= $oldInput['email'] ?? '' ? $oldInput['email'] : '') ?>">
+      <input type="text" class="form-control <?= isset($errors['email']) ? 'is-invalid' : '' ?>" id="email" placeholder="Email" name="email" maxlength="255" value="<?= $oldInput['email'] ?? '' ? $oldInput['email'] : '' ?>">
       <small id="emailHelp" class="form-text text-muted"><span class="text-danger">* Required.</span></small>
       <?php
       if (isset($errors['email'])) {
