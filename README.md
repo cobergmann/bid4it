@@ -74,8 +74,19 @@ the `UNIQUE` keys on `User` are the real guarantee, the lookup only buys a
 better message. On success the new account is **not** logged in
 automatically; a flash message is set and the user is redirected to log in.
 
-Validation errors are not yet re-displayed on the form, so a rejected
-registration currently renders a blank page.
+A rejected registration keeps the form. `process_registration.php` collects
+at most one message per field in an array keyed by the input's `name`, stores
+it as `$_SESSION['errors']` together with `$_SESSION['oldInput']` — every
+submitted value except the two passwords — and redirects back to
+`register.php`. That page reads both keys once and clears them, marks each
+offending input `is-invalid` and prints its message in Bootstrap's
+`invalid-feedback`; the radio group gets a plain `text-danger` line instead,
+because the feedback element only un-hides for a sibling of the invalid
+control. Anything echoed back into the form goes through `htmlspecialchars()`.
+
+The duplicate-key `catch` is the one failure that still ends on a bare page
+rather than the form. It fires only when two registrations race past the
+`SELECT` checks.
 
 ## Running without Docker (XAMPP, MAMP, or a marker's machine)
 
