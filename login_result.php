@@ -1,18 +1,31 @@
 <?php
+require_once __DIR__ . '/auth.php';
+require_once __DIR__ . '/db_connection.php';
 
-// TODO: Extract $_POST variables, check they're OK, and attempt to login.
-// Notify user of success/failure and redirect/give navigation options.
+$email = $_POST['email'] ?? '';
+$password = $_POST['password'] ?? '';
 
-// For now, I will just set session variables and redirect.
+$query = 'SELECT userId, username, passwordHash, isSeller, isBuyer FROM User WHERE email = ?';
+$stmt = $pdo->prepare($query);
+$stmt->execute([$email]);
+$user = $stmt->fetch(PDO::FETCH_ASSOC);
 
-session_start();
-$_SESSION['logged_in'] = true;
-$_SESSION['username'] = "test";
-$_SESSION['account_type'] = "buyer";
-
-echo('<div class="text-center">You are now logged in! You will be redirected shortly.</div>');
-
-// Redirect to index after 5 seconds
-header("refresh:5;url=index.php");
+if ($user) {  // user exists
+    if (password_verify($password, $user['passwordHash'])) {
+        session_regenerate_id(true);
+        $_SESSION['userId'] = $user['userId'];
+        $_SESSION['username'] = $user['username'];
+        $_SESSION['isSeller'] = (bool) $user['isSeller'];  // bool expected by current_user()
+        $_SESSION['isBuyer'] = (bool) $user['isBuyer'];  // bool expected by current_user()
+        header('Location: index.php');
+        exit;
+    }
+}
 
 ?>
+<?php include_once 'header.php'; ?>
+<div class="container my-5">
+    <div class="text-center">Email or password incorrect.</div>
+</div>
+
+<?php include_once 'footer.php'; ?>
