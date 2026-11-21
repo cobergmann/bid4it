@@ -2,7 +2,7 @@
 require_once __DIR__ . '/db_connection.php';
 require_once __DIR__ . '/auth.php';
 
-$accountType = $_POST['accountType'] ?? '';
+$accountType = is_array($_POST['accountType'] ?? null) ? $_POST['accountType'] : [];
 $firstName = trim($_POST['firstName'] ?? '');
 $lastName = trim($_POST['lastName'] ?? '');
 $username = trim($_POST['username'] ?? '');
@@ -52,7 +52,9 @@ if ($passwordConfirmation === '') {
     $errors['passwordConfirmation'] = 'Passwords do not match.';
 }
 
-if (!in_array($accountType, ['buyer', 'seller'], true)) {
+if (!$accountType) {
+    $errors['accountType'] = 'Select at least one account type.';
+} else if (array_diff($accountType, ['buyer', 'seller'])) {
     $errors['accountType'] = 'Invalid account type.';
 }
 
@@ -86,7 +88,7 @@ $passwordHash = password_hash($password, PASSWORD_BCRYPT);
 $query = 'INSERT INTO User (username, email, firstName, lastName, passwordHash, isSeller, isBuyer) VALUES (?, ?, ?, ?, ?, ?, ?)';
 $stmt = $pdo->prepare($query);
 try {
-    $stmt->execute([$username, $email, $firstName, $lastName, $passwordHash, (int) ($accountType === 'seller'), (int) ($accountType === 'buyer')]);
+    $stmt->execute([$username, $email, $firstName, $lastName, $passwordHash, (int) in_array('seller', $accountType, true), (int) in_array('buyer', $accountType, true)]);
 } catch (PDOException $e) {  // only thrown if username/ email taken since above SELECT checks
     if ($e->errorInfo[1] === 1062) {
         echo 'Error: This username or email was just taken.';
