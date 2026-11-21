@@ -54,7 +54,10 @@ The session holds `userId`, `username`, `isSeller` and `isBuyer`. A user can be
 both a seller and a buyer, so roles are two separate flags rather than one
 account type.
 
-Login is not implemented yet, so the site currently renders logged out.
+`login_result.php` looks the user up by email, checks the password with
+`password_verify()` and fills the session. `logout.php` clears it.
+Registration is not implemented yet, so the only accounts are the seeded
+ones.
 
 ## Running without Docker (XAMPP, MAMP, or a marker's machine)
 
