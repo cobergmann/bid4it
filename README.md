@@ -44,6 +44,18 @@ applied to an empty database, so a reset is what picks up your changes.
 To stop the web server, press `ctrl-c` in the terminal running it. To stop the
 database too, run `make db-down`.
 
+## Sessions and authentication
+
+`auth.php` starts the session and provides `is_logged_in()`, `current_user()`,
+`is_seller()` and `is_buyer()`. `header.php` includes it, so any page with the
+header can call them.
+
+The session holds `userId`, `username`, `isSeller` and `isBuyer`. A user can be
+both a seller and a buyer, so roles are two separate flags rather than one
+account type.
+
+Login is not implemented yet, so the site currently renders logged out.
+
 ## Running without Docker (XAMPP, MAMP, or a marker's machine)
 
 Docker is only this project's development convenience. **Nothing in the
