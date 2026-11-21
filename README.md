@@ -94,7 +94,7 @@ tells the user the click did not work.
 `register.php` posts to `process_registration.php`, which validates
 server-side rather than trusting the form: required fields, email shape,
 lengths against the column widths, a password of at least 8 characters, a
-matching confirmation and a chosen role. Text fields are trimmed and the
+matching confirmation and at least one role. Text fields are trimmed and the
 email is lowercased before validation, so `Alice@example.com` and
 `alice@example.com` cannot both get in past a case-sensitive unique index.
 Passwords are hashed with `password_hash()` and never stored or logged in
@@ -112,9 +112,10 @@ it as `$_SESSION['errors']` together with `$_SESSION['oldInput']` — every
 submitted value except the two passwords — and redirects back to
 `register.php`. That page reads both keys once and clears them, marks each
 offending input `is-invalid` and prints its message in Bootstrap's
-`invalid-feedback`; the radio group gets a plain `text-danger` line instead,
-because the feedback element only un-hides for a sibling of the invalid
-control. Anything echoed back into the form goes through `htmlspecialchars()`.
+`invalid-feedback`; the checkbox group gets a plain `text-danger` line
+instead, because the feedback element only un-hides for a sibling of the
+invalid control. Anything echoed back into the form goes through
+`htmlspecialchars()`.
 
 The duplicate-key `catch` is the one failure that still ends on a bare page
 rather than the form. It fires only when two registrations race past the
