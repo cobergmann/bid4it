@@ -4,6 +4,8 @@ $oldInput = $_SESSION['oldInput'] ?? [];
 unset($_SESSION['oldInput']);
 $errors = $_SESSION['errors'] ?? [];
 unset($_SESSION['errors']);
+
+$oldAccountTypes = $oldInput['accountType'] ?? ['buyer'];
 ?>
 
 
@@ -16,11 +18,11 @@ unset($_SESSION['errors']);
     <label for="accountType" class="col-sm-2 col-form-label text-right">Registering as a:</label>
 	<div class="col-sm-10">
 	  <div class="form-check form-check-inline">
-        <input class="form-check-input <?= isset($errors['accountType']) ? 'is-invalid' : '' ?>" type="radio" name="accountType" id="accountBuyer" <?= ($oldInput['accountType'] ?? 'buyer') === 'buyer' ? 'checked' : '' ?> value="buyer">
+        <input class="form-check-input <?= isset($errors['accountType']) ? 'is-invalid' : '' ?>" type="checkbox" name="accountType[]" id="accountBuyer" <?= in_array('buyer', $oldAccountTypes, true) ? 'checked' : '' ?> value="buyer">
         <label class="form-check-label" for="accountBuyer">Buyer</label>
       </div>
       <div class="form-check form-check-inline">
-        <input class="form-check-input <?= isset($errors['accountType']) ? 'is-invalid' : '' ?>" type="radio" name="accountType" id="accountSeller" <?= ($oldInput['accountType'] ?? '') === 'seller' ? 'checked' : '' ?> value="seller">
+        <input class="form-check-input <?= isset($errors['accountType']) ? 'is-invalid' : '' ?>" type="checkbox" name="accountType[]" id="accountSeller" <?= in_array('seller', $oldAccountTypes, true) ? 'checked' : '' ?> value="seller">
         <label class="form-check-label" for="accountSeller">Seller</label>
       </div>
       <small id="accountTypeHelp" class="form-text text-muted"><span class="text-danger">* Required.</span></small>
