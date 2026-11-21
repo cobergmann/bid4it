@@ -52,12 +52,30 @@ header can call them.
 
 The session holds `userId`, `username`, `isSeller` and `isBuyer`. A user can be
 both a seller and a buyer, so roles are two separate flags rather than one
-account type.
+account type. It also carries `flash`, a one-shot notice that `header.php`
+prints as an alert and then clears, so a message survives a redirect but is
+gone on the page after.
 
 `login_result.php` looks the user up by email, checks the password with
 `password_verify()` and fills the session. `logout.php` clears it.
-Registration is not implemented yet, so the only accounts are the seeded
-ones.
+
+`register.php` posts to `process_registration.php`, which validates
+server-side rather than trusting the form: required fields, email shape,
+lengths against the column widths, a password of at least 8 characters, a
+matching confirmation and a chosen role. Text fields are trimmed and the
+email is lowercased before validation, so `Alice@example.com` and
+`alice@example.com` cannot both get in past a case-sensitive unique index.
+Passwords are hashed with `password_hash()` and never stored or logged in
+plaintext.
+
+Email and username are looked up before the insert so the user gets a precise
+message, and the insert is wrapped in a `try`/`catch` for MySQL error 1062 —
+the `UNIQUE` keys on `User` are the real guarantee, the lookup only buys a
+better message. On success the new account is **not** logged in
+automatically; a flash message is set and the user is redirected to log in.
+
+Validation errors are not yet re-displayed on the form, so a rejected
+registration currently renders a blank page.
 
 ## Running without Docker (XAMPP, MAMP, or a marker's machine)
 

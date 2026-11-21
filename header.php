@@ -69,6 +69,16 @@ if (is_seller()) {
   </ul>
 </nav>
 
+<?php
+if (isset($_SESSION['flash'])) {
+  echo '<div class="container my-3">'
+    . '<div class="alert alert-success" role="alert">'
+    . htmlspecialchars($_SESSION['flash'])
+    . '</div></div>';
+  unset($_SESSION['flash']);  // only show this once after registration
+}
+?>
+
 <!-- Login modal -->
 <div class="modal fade" id="loginModal">
   <div class="modal-dialog">
