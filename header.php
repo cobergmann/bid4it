@@ -16,7 +16,7 @@ require_once __DIR__ . '/auth.php';  // get the session
   <!-- Custom CSS file -->
   <link rel="stylesheet" href="css/custom.css">
 
-  <title>[My Auction Site] <!--CHANGEME!--></title>
+  <title>bid4it</title>
 </head>
 
 
@@ -24,7 +24,7 @@ require_once __DIR__ . '/auth.php';  // get the session
 
 <!-- Navbars -->
 <nav class="navbar navbar-expand-lg navbar-light bg-light mx-2">
-  <a class="navbar-brand" href="#">Site Name <!--CHANGEME!--></a>
+  <a class="navbar-brand" href="browse.php">bid4it</a>
   <ul class="navbar-nav ml-auto">
     <li class="nav-item">
 
