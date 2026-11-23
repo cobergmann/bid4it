@@ -1,14 +1,11 @@
 <?php
 
-session_start();
+require_once __DIR__ . '/auth.php';  // get the session
 
-unset($_SESSION['logged_in']);
-unset($_SESSION['account_type']);
-setcookie(session_name(), "", time() - 360);
+session_unset();  // clears the whole session array
+setcookie(session_name(), '', time() - 360);
 session_destroy();
 
-
 // Redirect to index
-header("Location: index.php");
-
-?>
+header('Location: index.php');
+exit;

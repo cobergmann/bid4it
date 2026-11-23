@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . '/auth.php';
+require_buyer();
 
 
 // Check that both required values were submitted
