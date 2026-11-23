@@ -59,7 +59,7 @@ if ($has_bids) {
 
 if (!$has_bids) {
     ?>
-    <p>You haven't bid on anything yet. <a href="browse.php">Browse listings</a> to get started.</p>
+    <p>You haven't bid on anything yet. <a href="browse.php">Browse listings</a> to place your first bid!</p>
     <?php
 } elseif (empty($recommended_auctions)) {
     ?>
