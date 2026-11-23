@@ -1,26 +1,81 @@
 <?php include_once("header.php")?>
-<?php require("utilities.php")?>
+<?php require_once("utilities.php")?>
+<?php require_once("db_connection.php")?>
 
 <?php
-  // Get info from the URL:
-  $item_id = $_GET['item_id'];
+  // Get item id from the URL, correct for possible non-integer values.
+  $item_id = (int)($_GET['item_id'] ?? 0);
 
   // TODO: Use item_id to make a query to the database.
+  // Fetch the auction and info, seller username, current price, number of bids, and end time
+  // Main SQL query to get listing info: 
 
-  // DELETEME: For now, using placeholder data.
-  $title = "Placeholder title";
-  $description = "Description blah blah blah";
-  $current_price = 30.50;
-  $num_bids = 1;
-  $end_time = new DateTime('2020-11-02T00:00:00');
+  $sql = "SELECT a.auctionId, a.title, a.itemDescription, a.category,
+                 a.itemCondition, a.startingPrice, a.reservePrice, a.endDate,
+                 u.username AS sellerName,
+                 COALESCE(bs.highestBid, a.startingPrice) AS currentPrice,
+                 COALESCE(bs.numBids, 0)                  AS numBids
+          FROM Auction a
+          LEFT JOIN User u ON u.userId = a.sellerId
+          LEFT JOIN (
+              SELECT auctionId, MAX(amount) AS highestBid, COUNT(*) AS numBids
+              FROM Bid
+              GROUP BY auctionId
+          ) bs ON bs.auctionId = a.auctionId
+          WHERE a.auctionId = ?";
+  $stmt = $pdo->prepare($sql);
+  $stmt->execute([$item_id]);
+  $auction = $stmt->fetch(PDO::FETCH_ASSOC);
+
+  // If no auction with this ID, show a message and stop the page
+  if ($auction === false) {
+    echo '<div class="container"><div class="alert alert-warning my-4">'
+       . 'Sorry, that auction does not exist. <a href="browse.php">Back to browse</a>'
+       . '</div></div>';
+    include_once("footer.php");
+    exit();
+  }
+
+  // Now auction data is available to use in the page
+  $title = $auction['title'];
+  $description = $auction['itemDescription'];
+  $current_price = (float)$auction['currentPrice'];
+  $num_bids = (int)$auction['numBids'];
+  $end_time = new DateTime($auction['endDate']);
+
+  // Get the bid history for selected auction, with highest bids first
+  $stmt = $pdo->prepare("SELECT b.amount, b.createdAt, u.username AS bidderName
+                         FROM Bid b
+                         JOIN User u ON u.userId = b.buyerId
+                         WHERE b.auctionId = ?
+                         ORDER BY b.amount DESC");
+  $stmt->execute([$item_id]);
+  $bids = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
 
   // TODO: Note: Auctions that have ended may pull a different set of data,
   //       like whether the auction ended in a sale or was cancelled due
   //       to lack of high-enough bids. Or maybe not.
   
-  // Calculate time to auction end:
+  // For auctions that have ended, show result 
+  // (sold/not sold, if not why, if sold; to whom and for how much)
   $now = new DateTime();
+  $outcome = '';
+  if ($now > $end_time) {
+    if (count($bids) == 0) {
+      $outcome = 'This auction ended with no bids.';
+    }
+    elseif ($auction['reservePrice'] !== null && $current_price < (float)$auction['reservePrice']) {
+      $outcome = 'This auction ended without meeting the reserve price, so the item was not sold.';
+    }
+    else {
+      $outcome = 'This auction was won by ' . $bids[0]['bidderName']
+                 . ' for £' . number_format($current_price, 2) . '.';
+    }
+  }
   
+ // Calculate time to auction end:
+  $time_remaining = '';
   if ($now < $end_time) {
     $time_to_end = date_diff($now, $end_time);
     $time_remaining = ' (in ' . display_time_remaining($time_to_end) . ')';
@@ -38,7 +93,7 @@
 
 <div class="row"> <!-- Row #1 with auction title + watch button -->
   <div class="col-sm-8"> <!-- Left col -->
-    <h2 class="my-3"><?php echo($title); ?></h2>
+    <h2 class="my-3"><?php echo h($title); ?></h2>
   </div>
   <div class="col-sm-4 align-self-center"> <!-- Right col -->
 <?php
@@ -60,18 +115,46 @@
 <div class="row"> <!-- Row #2 with auction description + bidding info -->
   <div class="col-sm-8"> <!-- Left col with item info -->
 
+  <!-- item description and details -->
     <div class="itemDescription">
-    <?php echo($description); ?>
+    <?php echo nl2br(h($description)); ?>
     </div>
+    <ul class="list-unstyled mt-3">
+      <li><strong>Category:</strong> <?php echo h($auction['category']); ?></li>
+      <li><strong>Condition:</strong> <?php echo h(ucfirst($auction['itemCondition'])); ?></li>
+      <li><strong>Seller:</strong> <?php echo h($auction['sellerName'] ?? 'Account deleted'); ?></li>
+      <li><strong>Starting price:</strong> £<?php echo number_format($auction['startingPrice'], 2); ?></li>
+    </ul>
 
-  </div>
+    <!-- bid history -->
+     <h4 class="mt-4">Bid history</h4>
+<?php if (count($bids) === 0): ?>
+    <p>No bids yet.</p>
+<?php else: ?>
+    <table class="table table-sm">
+      <thead>
+        <tr><th>Bidder</th><th>Amount</th><th>Time</th></tr>
+      </thead>
+      <tbody>
+<?php foreach ($bids as $bid): ?>
+        <tr>
+          <td><?php echo h($bid['bidderName']); ?></td>
+          <td>£<?php echo number_format($bid['amount'], 2); ?></td>
+          <td><?php echo date_format(new DateTime($bid['createdAt']), 'j M H:i'); ?></td>
+        </tr>
+<?php endforeach; ?>
+      </tbody>
+    </table>
+<?php endif; ?>
+  </div> <!-- End of left col with item info -->
 
   <div class="col-sm-4"> <!-- Right col with bidding info -->
 
     <p>
 <?php if ($now > $end_time): ?>
      This auction ended <?php echo(date_format($end_time, 'j M H:i')) ?>
-     <!-- TODO: Print the result of the auction here? -->
+     <!-- Result of the auction printed here -->
+      <br><?php echo h($outcome); ?></p>
 <?php else: ?>
      Auction ends <?php echo(date_format($end_time, 'j M H:i') . $time_remaining) ?></p>  
     <p class="lead">Current bid: £<?php echo(number_format($current_price, 2)) ?></p>
