@@ -121,6 +121,42 @@ The duplicate-key `catch` is the one failure that still ends on a bare page
 rather than the form. It fires only when two registrations race past the
 `SELECT` checks.
 
+## Recommendations
+
+`recommendations.php` shows a buyer open auctions they might want to bid on. It
+takes no input: everything is derived from the signed-in user's own bid
+history.
+
+The page runs two queries. The first is an `EXISTS` probe that answers a single
+question — has this user ever bid? The second does the work, as one statement
+built from three CTEs: `my_bids`, the auctions the user has bid on;
+`my_categories`, the distinct categories of those auctions, selected from
+`my_bids`; and `bid_stats`, the highest bid and the bid count per auction. The
+main `SELECT` returns open auctions in those categories.
+
+`bid_stats` is attached with a `LEFT JOIN` so auctions that have no bids yet
+survive the join, and `COALESCE` replaces the `NULL`s it leaves with the
+starting price and a count of zero — a listing with no bids still has to show a
+price.
+
+Three exclusions: auctions that have ended or lost their seller, auctions the
+user is selling themselves (a dual-role account reaches both sides of the
+site), and auctions the user has already bid on. Both placeholders are the same
+`userId`, and the `WITH` block comes first in the statement, so that is also
+the first value passed to `execute()`.
+
+An empty result is two different situations, which is what the `EXISTS` probe
+is for. A user with no bid history is told to go and bid; a user whose
+categories hold nothing new is told there is nothing to recommend. Collapsing
+the two would make a new account look like a broken page.
+
+Matching on category alone is the first step rather than the finished feature.
+Against the seed data it returns at most one auction per buyer and nothing at
+all for several of them, because each category holds only one to three open
+auctions and the active bidders have already bid on those. What makes the page
+useful is the next step: recommending what *other* buyers with overlapping bid
+history are currently bidding on, which reaches across categories.
+
 ## Running without Docker (XAMPP, MAMP, or a marker's machine)
 
 Docker is only this project's development convenience. **Nothing in the
