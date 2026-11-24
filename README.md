@@ -123,39 +123,46 @@ rather than the form. It fires only when two registrations race past the
 
 ## Recommendations
 
-`recommendations.php` shows a buyer open auctions they might want to bid on. It
-takes no input: everything is derived from the signed-in user's own bid
-history.
+`recommendations.php` shows a buyer open auctions they might want to bid on, in
+two sections. It takes no input: everything is derived from the signed-in
+user's own bid history.
 
-The page runs two queries. The first is an `EXISTS` probe that answers a single
-question — has this user ever bid? The second does the work, as one statement
-built from three CTEs: `my_bids`, the auctions the user has bid on;
+Three queries run. The first is an `EXISTS` probe that answers a single
+question — has this user ever bid? The other two build the sections, and share
+their opening CTEs: `my_bids`, the auctions the user has bid on;
 `my_categories`, the distinct categories of those auctions, selected from
-`my_bids`; and `bid_stats`, the highest bid and the bid count per auction. The
-main `SELECT` returns open auctions in those categories.
+`my_bids`; and `bid_stats`, the highest bid and the bid count per auction.
+
+**More in categories you've bid on** returns open auctions whose category
+appears in `my_categories`.
+
+**Buyers with similar interests are bidding on** is the collaborative step, and
+the one E6 asks for. A fourth CTE, `my_peers`, collects every *other* buyer who
+has bid in one of the user's categories; the main query then returns the open
+auctions those peers are currently bidding on, in any category. `Bid` is what
+carries the peers back to auctions, since a buyer id lives there and not on
+`Auction`.
 
 `bid_stats` is attached with a `LEFT JOIN` so auctions that have no bids yet
 survive the join, and `COALESCE` replaces the `NULL`s it leaves with the
 starting price and a count of zero — a listing with no bids still has to show a
 price.
 
-Three exclusions: auctions that have ended or lost their seller, auctions the
-user is selling themselves (a dual-role account reaches both sides of the
-site), and auctions the user has already bid on. Both placeholders are the same
-`userId`, and the `WITH` block comes first in the statement, so that is also
-the first value passed to `execute()`.
+Both section queries exclude auctions that have ended or lost their seller,
+auctions the user is selling themselves (a dual-role account reaches both sides
+of the site), and auctions the user has already bid on. `my_peers` excludes the
+user as well, or they would come back as their own nearest neighbour.
 
-An empty result is two different situations, which is what the `EXISTS` probe
-is for. A user with no bid history is told to go and bid; a user whose
-categories hold nothing new is told there is nothing to recommend. Collapsing
-the two would make a new account look like a broken page.
+Wherever every open auction has at least one bid — which is true of the seed
+data — the peer set contains the whole category set, so the two sections are
+deduplicated in PHP and the category section keeps anything they share. That
+section is not redundant, though: an auction nobody has bid on yet cannot have
+a peer bidding on it, so a brand-new listing can only ever appear there.
 
-Matching on category alone is the first step rather than the finished feature.
-Against the seed data it returns at most one auction per buyer and nothing at
-all for several of them, because each category holds only one to three open
-auctions and the active bidders have already bid on those. What makes the page
-useful is the next step: recommending what *other* buyers with overlapping bid
-history are currently bidding on, which reaches across categories.
+An empty result is three situations, not one. A user who has never bid is told
+to go and bid. A user with nothing in either section is told there is nothing
+to recommend. A section with no rows is left out altogether, rather than
+printing a heading above an empty list.
 
 ## Running without Docker (XAMPP, MAMP, or a marker's machine)
 
