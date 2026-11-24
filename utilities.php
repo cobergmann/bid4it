@@ -1,19 +1,19 @@
 <?php
 
 // display_time_remaining:
-// Helper function to help figure out what time to display
+// Helper function to figure out what time to display
 function display_time_remaining($interval) {
 
     if ($interval->days == 0 && $interval->h == 0) {
-      // Less than one hour remaining: print mins + seconds:
+      // Less than one hour remaining, print mins + seconds
       $time_remaining = $interval->format('%im %Ss');
     }
     else if ($interval->days == 0) {
-      // Less than one day remaining: print hrs + mins:
+      // Less than one day remaining print hrs + mins
       $time_remaining = $interval->format('%hh %im');
     }
     else {
-      // At least one day remaining: print days + hrs:
+      // Over one day remaining, print days + hrs
       $time_remaining = $interval->format('%ad %hh');
     }
 
@@ -21,43 +21,100 @@ function display_time_remaining($interval) {
 
 }
 
-// print_listing_li:
-// This function prints an HTML <li> element containing an auction listing
-function print_listing_li($item_id, $title, $desc, $price, $num_bids, $end_time)
-{
-  // Truncate long descriptions
-  if (strlen($desc) > 250) {
-    $desc_shortened = substr($desc, 0, 250) . '...';
+//html escape helper function
+function h($text) {
+  return htmlspecialchars((string)$text, ENT_QUOTES, 'UTF-8');
+}
+
+// get_categories function
+// Returns the list of categories read from the database.
+// Dropdown will always match the schema, avoids storing copy in PHP code.
+function get_categories($pdo) {
+  $sql = "SELECT COLUMN_TYPE
+          FROM information_schema.COLUMNS
+          WHERE TABLE_SCHEMA = DATABASE()
+            AND TABLE_NAME = 'Auction'
+            AND COLUMN_NAME = 'category'";
+  // fetchColumn() returns value of the first column of first row.
+  $column_type = $pdo->query($sql)->fetchColumn();
+
+  // Pull out category values from single quotes.
+  preg_match_all("/'((?:[^']|'')*)'/", $column_type, $matches);
+  return str_replace("''", "'", $matches[1]);
+}
+
+// listing_summary function
+// gets shared pieces of text used by both listing layouts below
+// returns short description with number of bids and time remaining.
+function listing_summary($desc, $num_bids, $end_time, $max_desc_length) {
+  // cut off long descriptions
+  if (mb_strlen($desc) > $max_desc_length) {
+    $desc_shortened = mb_substr($desc, 0, $max_desc_length) . '...';
   }
   else {
     $desc_shortened = $desc;
   }
-  
-  // Fix language of bid vs. bids
-  if ($num_bids == 1) {
-    $bid = ' bid';
-  }
-  else {
-    $bid = ' bids';
-  }
-  
-  // Calculate time to auction end
+
+  // clarify language of bid vs. bids
+  $bids_text = $num_bids . ($num_bids == 1 ? ' bid' : ' bids');
+
+  // calculate time to auction end
   $now = new DateTime();
   if ($now > $end_time) {
     $time_remaining = 'This auction has ended';
   }
   else {
-    // Get interval:
     $time_to_end = date_diff($now, $end_time);
     $time_remaining = display_time_remaining($time_to_end) . ' remaining';
   }
-  
+
+  return [$desc_shortened, $bids_text, $time_remaining];
+}
+
+// print_listing_li:
+// This function prints an HTML <li> element containing an auction listing
+// (used by the "list" view). $category is optional.
+function print_listing_li($item_id, $title, $desc, $price, $num_bids, $end_time, $category = null)
+{
+  list($desc_shortened, $bids_text, $time_remaining) =
+    listing_summary($desc, $num_bids, $end_time, 250);
+
+  $category_badge = '';
+  if ($category !== null) {
+    $category_badge = ' <span class="badge badge-secondary align-middle">' . h($category) . '</span>';
+  }
+
   // Print HTML
   echo('
     <li class="list-group-item d-flex justify-content-between">
-    <div class="p-2 mr-5"><h5><a href="listing.php?item_id=' . $item_id . '">' . $title . '</a></h5>' . $desc_shortened . '</div>
-    <div class="text-center text-nowrap"><span style="font-size: 1.5em">£' . number_format($price, 2) . '</span><br/>' . $num_bids . $bid . '<br/>' . $time_remaining . '</div>
+    <div class="p-2 mr-5"><h5><a href="listing.php?item_id=' . (int)$item_id . '">' . h($title) . '</a>' . $category_badge . '</h5>' . h($desc_shortened) . '</div>
+    <div class="text-center text-nowrap"><span style="font-size: 1.5em">£' . number_format($price, 2) . '</span><br/>' . $bids_text . '<br/>' . $time_remaining . '</div>
   </li>'
+  );
+}
+
+// print_listing_card:
+// Prints the same information as print_listing_li, but as a Bootstrap card
+// for the "grid" view of the browse page.
+function print_listing_card($item_id, $title, $desc, $price, $num_bids, $end_time, $category)
+{
+  list($desc_shortened, $bids_text, $time_remaining) =
+    listing_summary($desc, $num_bids, $end_time, 100);
+
+  echo('
+    <div class="col-sm-6 col-lg-4 mb-4">
+      <div class="card h-100">
+        <div class="card-body">
+          <span class="badge badge-secondary mb-2">' . h($category) . '</span>
+          <h5 class="card-title"><a href="listing.php?item_id=' . (int)$item_id . '">' . h($title) . '</a></h5>
+          <p class="card-text">' . h($desc_shortened) . '</p>
+        </div>
+        <div class="card-footer d-flex justify-content-between">
+          <strong>£' . number_format($price, 2) . '</strong>
+          <small class="text-muted text-right">' . $bids_text . '<br/>' . $time_remaining . '</small>
+        </div>
+      </div>
+    </div>'
   );
 }
 
