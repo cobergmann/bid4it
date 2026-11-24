@@ -57,6 +57,7 @@ if ($has_bids) {
             AND Auction.sellerId IS NOT NULL -- exclude auction from a deleted seller
             AND Auction.sellerId <> ? -- exclude the user's own auctions (buyer can be seller)
             AND Auction.auctionId NOT IN (SELECT auctionId FROM my_bids) -- exclude an auction the user has already bid on
+        ORDER BY Auction.endDate ASC, Auction.auctionId
         SQL;
     $stmt = $pdo->prepare($query);
     $stmt->execute([$_SESSION['userId'], $_SESSION['userId']]);
@@ -75,6 +76,11 @@ if ($has_bids) {
             JOIN Auction AS a ON a.auctionId = b.auctionId
             WHERE a.category IN (SELECT category FROM my_categories)
                 AND b.buyerId <> ?
+        ), peer_stats AS (
+            SELECT b.auctionId, COUNT(DISTINCT b.buyerId) AS peerCount
+            FROM Bid as b
+            WHERE b.buyerId IN (SELECT buyerId FROM my_peers)
+            GROUP BY b.auctionId
         )
         SELECT
             Auction.auctionId,
@@ -82,15 +88,16 @@ if ($has_bids) {
             Auction.itemDescription,
             COALESCE(bs.highestBid, Auction.startingPrice) AS currentPrice,
             COALESCE(bs.numBids, 0) AS numBids,
-            Auction.endDate
+            Auction.endDate,
+            ps.peerCount
         FROM Auction
         LEFT JOIN bid_stats AS bs ON bs.auctionId = Auction.auctionId
-        WHERE
-            Auction.auctionId IN (SELECT auctionId FROM Bid WHERE buyerId IN (SELECT buyerId FROM my_peers)) -- all auctions that users with similar interests bid on
-            AND Auction.endDate > NOW() -- exclude expired auctions (endDate passed or auction without seller)
+        JOIN peer_stats AS ps ON ps.auctionId = Auction.auctionId -- count the number of peers on an auction to rank (drops 0s)
+        WHERE Auction.endDate > NOW() -- exclude expired auctions (endDate passed or auction without seller)
             AND Auction.sellerId IS NOT NULL -- exclude auction from a deleted seller
             AND Auction.sellerId <> ? -- exclude the user's own auctions (buyer can be seller)
             AND Auction.auctionId NOT IN (SELECT auctionId FROM my_bids) -- exclude an auction the user has already bid on
+        ORDER BY ps.peerCount DESC, Auction.endDate ASC, Auction.auctionId
         SQL;
     $stmt = $pdo->prepare($query);
     $stmt->execute([$_SESSION['userId'], $_SESSION['userId'], $_SESSION['userId']]);
