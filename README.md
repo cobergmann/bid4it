@@ -257,4 +257,6 @@ Auctions 6 and 7 are the ones that end within the hour, so they will have
 closed if the data has been loaded for a while. Run `make db-reset` before
 recording to refresh them.
 
-Image rows hold paths only. No image files are committed.
+The 28 `AuctionImage` rows point at files in `images/auctions/`, which are
+committed so that a fresh `make db-reset` renders a complete demo. Listings
+with no image of their own fall back to `images/placeholder_image.jpeg`.
