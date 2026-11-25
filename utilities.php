@@ -69,19 +69,26 @@ function listing_summary($desc, $num_bids, $end_time, $max_desc_length)
   return [$desc_shortened, $bids_text, $time_remaining];
 }
 
+// thumbnail_html:
+// Builds the <img> tag for a listing thumbnail, falling back to the shared
+// placeholder when the auction has no image of its own. Only the fallback and
+// the escaping are common to both layouts, so each caller passes the
+// attributes that differ (Bootstrap class, dimensions).
+function thumbnail_html($thumb_path, $attributes)
+{
+  $image_src = $thumb_path ?? 'images/placeholder_image.jpeg';
+  return '<img src="' . h($image_src) . '" alt="" ' . $attributes . '>';
+}
+
 // print_listing_li:
 // This function prints an HTML <li> element containing an auction listing
 // (used by the "list" view). $category, $peer_bids and $thumb_path are optional.
-function print_listing_li($item_id, $title, $desc, $price, $num_bids, $end_time, $category = null, $peer_bids = null, $thumb_path = null)
+function print_listing_li($item_id, $title, $desc, $price, $num_bids, $end_time, $category, $peer_bids = null, $thumb_path = null)
 {
   list($desc_shortened, $bids_text, $time_remaining) =
     listing_summary($desc, $num_bids, $end_time, 250);
 
-  // TODO remove the conditional
-  $category_badge = '';
-  if ($category !== null) {
-    $category_badge = ' <span class="badge badge-secondary align-middle">' . h($category) . '</span>';
-  }
+  $category_badge = ' <span class="badge badge-secondary align-middle">' . h($category) . '</span>';
   $peer_badge = '';
   if ($peer_bids !== null) {
     $peer_badge = ' <span class="badge badge-info align-middle">'
@@ -90,9 +97,8 @@ function print_listing_li($item_id, $title, $desc, $price, $num_bids, $end_time,
       . '</span>';
   }
 
-  $image_src = $thumb_path ?? 'images/placeholder_image.jpeg';
-  $thumbnail = '<img src="' . h($image_src) . '" alt="" '
-    . 'style="width: 80px; height: 80px; object-fit: cover">';
+  $thumbnail = thumbnail_html($thumb_path,
+    'style="width: 80px; height: 80px; object-fit: cover"');
 
   // Print HTML
   echo ('
@@ -106,18 +112,17 @@ function print_listing_li($item_id, $title, $desc, $price, $num_bids, $end_time,
 // print_listing_card:
 // Prints the same information as print_listing_li, but as a Bootstrap card
 // for the "grid" view of the browse page.
-function print_listing_card($item_id, $title, $desc, $price, $num_bids, $end_time, $category = null, $thumb_path = null)
+function print_listing_card($item_id, $title, $desc, $price, $num_bids, $end_time, $category, $thumb_path = null)
 {
   list($desc_shortened, $bids_text, $time_remaining) =
     listing_summary($desc, $num_bids, $end_time, 100);
 
-  $image_src = $thumb_path ?? 'images/placeholder_image.jpeg';
-  $thumbnail = '<img src="' . h($image_src) . '" class="card-img-top" alt="" '
-    . 'style="height: 180px; object-fit: cover">';
+  $thumbnail = thumbnail_html($thumb_path,
+    'class="card-img-top" style="height: 180px; object-fit: cover"');
 
   echo ('
     <div class="col-sm-6 col-lg-4 mb-4">
-    <div class="card h-100"> ' . $thumbnail . '
+      <div class="card h-100">' . $thumbnail . '
         <div class="card-body">
           <span class="badge badge-secondary mb-2">' . h($category) . '</span>
           <h5 class="card-title"><a href="listing.php?item_id=' . (int) $item_id . '">' . h($title) . '</a></h5>
