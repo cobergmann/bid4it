@@ -126,38 +126,91 @@
       <li><strong>Starting price:</strong> £<?php echo number_format($auction['startingPrice'], 2); ?></li>
     </ul>
 
-    <!-- bid history -->
-     <h4 class="mt-4">Bid history</h4>
-<?php if (count($bids) === 0): ?>
-    <p>No bids yet.</p>
-<?php else: ?>
-    <table class="table table-sm">
-      <thead>
-        <tr><th>Bidder</th><th>Amount</th><th>Time</th></tr>
-      </thead>
-      <tbody>
-<?php foreach ($bids as $bid): ?>
-        <tr>
-          <td><?php echo h($bid['bidderName']); ?></td>
-          <td>£<?php echo number_format($bid['amount'], 2); ?></td>
-          <td><?php echo date_format(new DateTime($bid['createdAt']), 'j M H:i'); ?></td>
-        </tr>
-<?php endforeach; ?>
-      </tbody>
-    </table>
-<?php endif; ?>
+
+    <!-- Live bidding history -->
+    <div id="live-bids"
+         data-auction-id="<?php echo (int)$item_id; ?>">
+
+      <h4 class="mt-4">Recent bids</h4>
+
+      <table class="table table-sm">
+        <thead>
+          <tr>
+            <th>Bidder</th>
+            <th>Amount</th>
+            <th>Time</th>
+          </tr>
+        </thead>
+
+        <tbody id="live-bids-list">
+          <?php if (count($bids) === 0): ?>
+            <tr>
+              <td colspan="3">No bids yet.</td>
+            </tr>
+          <?php else: ?>
+            <?php foreach (array_slice($bids, 0, 10) as $bid): ?>
+              <tr>
+                <td><?php echo h($bid['bidderName']); ?></td>
+                <td>£<?php echo number_format($bid['amount'], 2); ?></td>
+                <td>
+                  <?php echo date_format(
+                      new DateTime($bid['createdAt']),
+                      'j M H:i'
+                  ); ?>
+                </td>
+              </tr>
+            <?php endforeach; ?>
+          <?php endif; ?>
+        </tbody>
+      </table>
+
+      <small id="live-bids-status" class="text-muted">
+        Loading live updates...
+      </small>
+
+    </div> <!-- End of live bidding history -->
+
   </div> <!-- End of left col with item info -->
 
   <div class="col-sm-4"> <!-- Right col with bidding info -->
 
+    <?php
+      // Retrieve any error from place_bid.php
+      $bidError = $_SESSION['bid_error'] ?? null;
+      $oldAmount = $_SESSION['bid_old_amount'] ?? '';
+
+      // Clear the saved message after reading it
+      unset($_SESSION['bid_error'], $_SESSION['bid_old_amount']);
+    ?>
+
+    <?php if ($bidError): ?>
+      <div class="alert alert-danger" role="alert">
+        <?php echo htmlspecialchars(
+            $bidError,
+            ENT_QUOTES,
+            'UTF-8'
+        ); ?>
+      </div>
+    <?php endif; ?>
+
     <p>
 <?php if ($now > $end_time): ?>
+
+
      This auction ended <?php echo(date_format($end_time, 'j M H:i')) ?>
      <!-- Result of the auction printed here -->
       <br><?php echo h($outcome); ?></p>
 <?php else: ?>
      Auction ends <?php echo(date_format($end_time, 'j M H:i') . $time_remaining) ?></p>  
-    <p class="lead">Current bid: £<?php echo(number_format($current_price, 2)) ?></p>
+
+
+    <p class="lead">
+      Current bid:
+      <span id="live-current-bid">
+        £<?php echo number_format($current_price, 2); ?>
+      </span>
+    </p>
+
 
     <!-- Bidding form -->
     <form method="POST" action="place_bid.php">
@@ -171,13 +224,21 @@
         <span class="input-group-text">£</span>
       </div>
 
+
       <input type="number"
             class="form-control"
             id="bid"
             name="amount"
             step="0.01"
             min="0.01"
+            value="<?php echo htmlspecialchars(
+                (string)$oldAmount,
+                ENT_QUOTES,
+                'UTF-8'
+            ); ?>"
             required>
+
+
     </div>
 
     <button type="submit" class="btn btn-primary form-control">
@@ -193,7 +254,7 @@
 </div> <!-- End of row #2 -->
 
 
-
+<script src="js/live_bids.js" defer></script>
 <?php include_once("footer.php")?>
 
 

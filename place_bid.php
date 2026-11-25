@@ -2,21 +2,199 @@
 require_once __DIR__ . '/auth.php';
 require_buyer();
 
+require_once __DIR__ . '/db_connection.php';
 
-// Check that both required values were submitted
-if (!isset($_POST['auctionId'], $_POST['amount'])) {
-    exit("Missing auction ID or bid amount.");
+// Reject a bid and return to the same auction
+function reject_bid($message, $auctionId) {
+    $_SESSION['bid_error'] = $message;
+    $_SESSION['bid_old_amount'] = is_string($_POST['amount'] ?? null)
+        ? $_POST['amount']
+        : '';
+
+    header('Location: listing.php?item_id=' . (int)$auctionId);
+    exit;
 }
 
-// Extract the submitted values
-$auctionId = $_POST['auctionId'];
-$amount = $_POST['amount'];
+// Convert a monetary amount to pence for exact comparisons
+function amount_in_pence($amount) {
+    $parts = explode('.', (string)$amount, 2);
+    $pounds = (int)$parts[0];
+    $pence = (int)str_pad($parts[1] ?? '0', 2, '0');
 
-// Validation of bid amount
-
-if (!is_numeric($amount) || (float)$amount <= 0) {
-    exit("Please enter a valid positive bid amount.");
+    return $pounds * 100 + $pence;
 }
 
-// TODO: Check auction and buyer eligibility, retrieve the highest bid,
-// and save the new bid if all conditions are met.
+// 1. Check that the form was submitted correctly
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    http_response_code(405);
+    exit("Please submit your bid from an auction page.");
+}
+
+$auctionId = filter_var(
+    $_POST['auctionId'] ?? null,
+    FILTER_VALIDATE_INT
+);
+
+if (!$auctionId || $auctionId <= 0) {
+    http_response_code(400);
+    exit("Invalid auction ID.");
+}
+
+// 2. Validate the monetary amount
+$amount = $_POST['amount'] ?? '';
+
+if (
+    !is_string($amount) ||
+    !preg_match('/\A(?:0|[1-9][0-9]{0,7})(?:\.[0-9]{1,2})?\z/', $amount)
+) {
+    reject_bid(
+        "Please enter a valid amount with up to two decimal places.",
+        $auctionId
+    );
+}
+
+$bidPence = amount_in_pence($amount);
+
+if ($bidPence <= 0) {
+    reject_bid("Your bid must be positive.", $auctionId);
+}
+
+// Format the amount consistently before saving
+$amount = sprintf(
+    '%d.%02d',
+    intdiv($bidPence, 100),
+    $bidPence % 100
+);
+
+// 3. Start a transaction
+try {
+    $pdo->beginTransaction();
+
+    // Lock this auction while checking and inserting the bid
+    $stmt = $pdo->prepare(
+        "SELECT auctionId, sellerId, startingPrice,
+                startDate <= NOW() AS hasStarted,
+                endDate > NOW() AS isOpen
+         FROM Auction
+         WHERE auctionId = ?
+         FOR UPDATE"
+    );
+
+    $stmt->execute([$auctionId]);
+    $auction = $stmt->fetch(PDO::FETCH_ASSOC);
+
+    if (!$auction) {
+        $pdo->rollBack();
+        http_response_code(404);
+        exit("Auction not found.");
+    }
+
+    // 4. Check buyer eligibility
+
+    // Reject auctions whose seller no longer exists
+
+    if ($auction['sellerId'] === null || (int)$auction['sellerId'] === 0) {
+        $pdo->rollBack();
+        reject_bid(
+            "This auction is no longer available for bidding.",
+            $auctionId
+        );
+    }
+
+    // Prevent sellers from bidding on their own auctions
+
+    if ((int)$auction['sellerId'] === (int)$_SESSION['userId']) {
+        $pdo->rollBack();
+        reject_bid("You cannot bid on your own auction.", $auctionId);
+    }
+
+    // 5. Check auction dates using database time
+    if (!(int)$auction['hasStarted']) {
+        $pdo->rollBack();
+        reject_bid("This auction has not started yet.", $auctionId);
+    }
+
+    if (!(int)$auction['isOpen']) {
+        $pdo->rollBack();
+        reject_bid("This auction has already ended.", $auctionId);
+    }
+
+    // 6. Check the starting price
+    if ($bidPence < amount_in_pence($auction['startingPrice'])) {
+        $pdo->rollBack();
+        reject_bid(
+            "Your bid must be at least £" .
+            number_format((float)$auction['startingPrice'], 2) . ".",
+            $auctionId
+        );
+    }
+
+    // 7. Find the current highest bid
+    $stmt = $pdo->prepare(
+        "SELECT MAX(amount)
+         FROM Bid
+         WHERE auctionId = ?"
+    );
+
+    $stmt->execute([$auctionId]);
+    $highestBid = $stmt->fetchColumn();
+
+    if (
+        $highestBid !== null &&
+        $bidPence <= amount_in_pence($highestBid)
+    ) {
+        $pdo->rollBack();
+        reject_bid(
+            "Your bid must be higher than £" .
+            number_format((float)$highestBid, 2) . ".",
+            $auctionId
+        );
+    }
+
+    // 8. Insert the valid bid
+    $stmt = $pdo->prepare(
+        "INSERT INTO Bid (createdAt, amount, buyerId, auctionId)
+         VALUES (NOW(), ?, ?, ?)"
+    );
+
+    $stmt->execute([
+        $amount,
+        $_SESSION['userId'],
+        $auctionId
+    ]);
+
+    // 9. Save all changes
+    $pdo->commit();
+
+} catch (PDOException $e) {
+
+    if ($pdo->inTransaction()) {
+        $pdo->rollBack();
+    }
+
+    // Record technical details in the server log
+    error_log("Bid insertion failed: " . $e->getMessage());
+
+    // Handle duplicate bids or other database failures
+    if (isset($e->errorInfo[1]) && (int)$e->errorInfo[1] === 1062) {
+        reject_bid(
+            "This amount has already been bid. Please enter a higher amount.",
+            $auctionId
+        );
+    }
+
+    reject_bid(
+        "We couldn't place your bid. Please try again.",
+        $auctionId
+    );
+}
+
+// 10. Show success and return to the auction
+unset($_SESSION['bid_error'], $_SESSION['bid_old_amount']);
+
+$_SESSION['flash'] = "Your bid of £" .
+    number_format((float)$amount, 2) .
+    " was placed successfully!";
+
+header('Location: listing.php?item_id=' . $auctionId);
+exit;
