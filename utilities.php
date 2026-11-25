@@ -141,7 +141,7 @@ function print_listings(array $rows)
     <?php
     foreach ($rows as $row) {
       $end_date = new DateTime($row['endDate']);
-      print_listing_li($row['auctionId'], $row['title'], $row['itemDescription'], $row['currentPrice'], $row['numBids'], $end_date, $row['category'], $row['peerCount'] ?? null);
+      print_listing_li($row['auctionId'], $row['title'], $row['itemDescription'], $row['currentPrice'], $row['numBids'], $end_date, $row['category'], $row['peerCount'] ?? null, $row['thumbPath'] ?? null);
     }
     ?>
     </ul>
