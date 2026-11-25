@@ -31,13 +31,13 @@ try {
     }
 
     // Retrieve the 10 most recent bids
-    
+
 
     $stmt = $pdo->prepare(
         "SELECT b.bidId, b.amount, b.createdAt,
-                COALESCE(u.username, 'Account deleted') AS bidderName
+                u.username AS bidderName
         FROM Bid b
-        LEFT JOIN User u ON u.userId = b.buyerId
+        JOIN User u ON u.userId = b.buyerId
         WHERE b.auctionId = ?
         ORDER BY b.createdAt DESC, b.bidId DESC
         LIMIT 10"
