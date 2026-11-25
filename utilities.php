@@ -71,12 +71,13 @@ function listing_summary($desc, $num_bids, $end_time, $max_desc_length)
 
 // print_listing_li:
 // This function prints an HTML <li> element containing an auction listing
-// (used by the "list" view). $category and peer_bids is optional.
-function print_listing_li($item_id, $title, $desc, $price, $num_bids, $end_time, $category = null, $peer_bids = null)
+// (used by the "list" view). $category, $peer_bids and $thumb_path are optional.
+function print_listing_li($item_id, $title, $desc, $price, $num_bids, $end_time, $category = null, $peer_bids = null, $thumb_path = null)
 {
   list($desc_shortened, $bids_text, $time_remaining) =
     listing_summary($desc, $num_bids, $end_time, 250);
 
+  // TODO remove the conditional
   $category_badge = '';
   if ($category !== null) {
     $category_badge = ' <span class="badge badge-secondary align-middle">' . h($category) . '</span>';
@@ -89,10 +90,15 @@ function print_listing_li($item_id, $title, $desc, $price, $num_bids, $end_time,
       . '</span>';
   }
 
+  $image_src = $thumb_path ?? 'images/placeholder_image.jpeg';
+  $thumbnail = '<img src="' . h($image_src) . '" alt="" '
+    . 'style="width: 80px; height: 80px; object-fit: cover">';
+
   // Print HTML
   echo ('
     <li class="list-group-item d-flex justify-content-between">
-    <div class="p-2 mr-5"><h5><a href="listing.php?item_id=' . (int) $item_id . '">' . h($title) . '</a>' . $category_badge . $peer_badge . '</h5>' . h($desc_shortened) . '</div>
+    <div>' . $thumbnail . '</div>
+    <div class="p-2 mr-5 flex-grow-1"><h5><a href="listing.php?item_id=' . (int) $item_id . '">' . h($title) . '</a>' . $category_badge . $peer_badge . '</h5>' . h($desc_shortened) . '</div>
     <div class="text-center text-nowrap"><span style="font-size: 1.5em">£' . number_format($price, 2) . '</span><br/>' . $bids_text . '<br/>' . $time_remaining . '</div>
   </li>');
 }
@@ -100,14 +106,18 @@ function print_listing_li($item_id, $title, $desc, $price, $num_bids, $end_time,
 // print_listing_card:
 // Prints the same information as print_listing_li, but as a Bootstrap card
 // for the "grid" view of the browse page.
-function print_listing_card($item_id, $title, $desc, $price, $num_bids, $end_time, $category)
+function print_listing_card($item_id, $title, $desc, $price, $num_bids, $end_time, $category = null, $thumb_path = null)
 {
   list($desc_shortened, $bids_text, $time_remaining) =
     listing_summary($desc, $num_bids, $end_time, 100);
 
+  $image_src = $thumb_path ?? 'images/placeholder_image.jpeg';
+  $thumbnail = '<img src="' . h($image_src) . '" class="card-img-top" alt="" '
+    . 'style="height: 180px; object-fit: cover">';
+
   echo ('
     <div class="col-sm-6 col-lg-4 mb-4">
-      <div class="card h-100">
+    <div class="card h-100"> ' . $thumbnail . '
         <div class="card-body">
           <span class="badge badge-secondary mb-2">' . h($category) . '</span>
           <h5 class="card-title"><a href="listing.php?item_id=' . (int) $item_id . '">' . h($title) . '</a></h5>
