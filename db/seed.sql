@@ -122,7 +122,7 @@ INSERT INTO Auction (auctionId, category, title, itemCondition, itemDescription,
  600.00, 950.00, NOW() - INTERVAL 10 DAY, NOW() + INTERVAL 12 DAY, 1);
 
 -- ---------------------------------------------------------------------------
--- Auction images. Paths only - no binaries are committed to the repo.
+-- Auction images.
 -- ---------------------------------------------------------------------------
 INSERT INTO AuctionImage (imageId, imagePath, displayOrder, uploadedAt, auctionId) VALUES
 (1,  'images/auctions/01-nikon-fm2-front.jpeg',      1, NOW() - INTERVAL 21 DAY, 1),
