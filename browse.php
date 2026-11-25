@@ -120,18 +120,17 @@ $results_sql = "
     SELECT a.auctionId, a.title, a.itemDescription, a.category, a.endDate,
            COALESCE(bs.highestBid, a.startingPrice) AS currentPrice,
            COALESCE(bs.numBids, 0)                  AS numBids,
-           ai.imagePath                             AS thumbPath
+          (SELECT ai.imagePath
+          FROM AuctionImage ai
+          WHERE ai.auctionId = a.auctionId
+          ORDER BY ai.displayOrder
+          LIMIT 1) AS thumbPath
     FROM Auction a
     LEFT JOIN (
         SELECT auctionId, MAX(amount) AS highestBid, COUNT(*) AS numBids
         FROM Bid
         GROUP BY auctionId
     ) bs ON bs.auctionId = a.auctionId
-    LEFT JOIN (
-        SELECT auctionId, imagePath
-        FROM AuctionImage
-        WHERE displayOrder = 1
-    ) ai ON ai.auctionId = a.auctionId
     $where_sql
     ORDER BY $order_sql
     LIMIT ? OFFSET ?";

@@ -36,14 +36,13 @@ if ($has_bids) {
             COALESCE(bs.numBids, 0) AS numBids,
             Auction.endDate,
             Auction.category,
-            ai.imagePath AS thumbPath
+            (SELECT ai.imagePath
+            FROM AuctionImage ai
+            WHERE ai.auctionId = Auction.auctionId
+            ORDER BY ai.displayOrder
+            LIMIT 1) AS thumbPath -- pick the highest-ordered image (in case order 1 has been deleted)
         FROM Auction
         LEFT JOIN bid_stats AS bs ON bs.auctionId = Auction.auctionId
-        LEFT JOIN (
-            SELECT auctionId, imagePath
-            FROM AuctionImage
-            WHERE displayOrder = 1
-        ) ai ON ai.auctionId = Auction.auctionId
         WHERE
             Auction.category IN (SELECT category FROM my_categories) -- all auction's within user's past categories
             AND Auction.endDate > NOW() -- exclude expired auctions (endDate passed or auction without seller)
@@ -85,14 +84,13 @@ if ($has_bids) {
             Auction.endDate,
             Auction.category,
             ps.peerCount,
-            ai.imagePath AS thumbPath
+            (SELECT ai.imagePath
+            FROM AuctionImage ai
+            WHERE ai.auctionId = Auction.auctionId
+            ORDER BY ai.displayOrder
+            LIMIT 1) AS thumbPath -- pick the highest-ordered image (in case order 1 has been deleted)
         FROM Auction
         LEFT JOIN bid_stats AS bs ON bs.auctionId = Auction.auctionId
-        LEFT JOIN (
-            SELECT auctionId, imagePath
-            FROM AuctionImage
-            WHERE displayOrder = 1
-        ) ai ON ai.auctionId = Auction.auctionId
         JOIN peer_stats AS ps ON ps.auctionId = Auction.auctionId -- count the number of peers on an auction to rank (drops 0s)
         WHERE Auction.endDate > NOW() -- exclude expired auctions (endDate passed or auction without seller)
             AND Auction.sellerId IS NOT NULL -- exclude auction from a deleted seller
