@@ -12,20 +12,6 @@ require_once __DIR__ . '/db_connection.php';
 
 <?php
 
-function print_listings(array $rows)
-{
-    ?>
-    <ul class="list-group">
-    <?php
-    foreach ($rows as $row) {
-        $end_date = new DateTime($row['endDate']);
-        print_listing_li($row['auctionId'], $row['title'], $row['itemDescription'], $row['currentPrice'], $row['numBids'], $end_date);
-    }
-    ?>
-    </ul>
-    <?php
-}
-
 $query = 'SELECT EXISTS (SELECT 1 FROM Bid WHERE buyerId = ?)';  // has the user placed any bids yet?
 $stmt = $pdo->prepare($query);
 $stmt->execute([$_SESSION['userId']]);
@@ -48,7 +34,8 @@ if ($has_bids) {
             Auction.itemDescription,
             COALESCE(bs.highestBid, Auction.startingPrice) AS currentPrice,
             COALESCE(bs.numBids, 0) AS numBids,
-            Auction.endDate
+            Auction.endDate,
+            Auction.category
         FROM Auction
         LEFT JOIN bid_stats AS bs ON bs.auctionId = Auction.auctionId
         WHERE
@@ -58,6 +45,7 @@ if ($has_bids) {
             AND Auction.sellerId <> ? -- exclude the user's own auctions (buyer can be seller)
             AND Auction.auctionId NOT IN (SELECT auctionId FROM my_bids) -- exclude an auction the user has already bid on
         ORDER BY Auction.endDate ASC, Auction.auctionId
+        LIMIT 10
         SQL;
     $stmt = $pdo->prepare($query);
     $stmt->execute([$_SESSION['userId'], $_SESSION['userId']]);
@@ -89,7 +77,8 @@ if ($has_bids) {
             COALESCE(bs.highestBid, Auction.startingPrice) AS currentPrice,
             COALESCE(bs.numBids, 0) AS numBids,
             Auction.endDate,
-            ps.peerCount
+            Auction.category,
+            ps.peerCount AS peerCount
         FROM Auction
         LEFT JOIN bid_stats AS bs ON bs.auctionId = Auction.auctionId
         JOIN peer_stats AS ps ON ps.auctionId = Auction.auctionId -- count the number of peers on an auction to rank (drops 0s)
@@ -98,6 +87,7 @@ if ($has_bids) {
             AND Auction.sellerId <> ? -- exclude the user's own auctions (buyer can be seller)
             AND Auction.auctionId NOT IN (SELECT auctionId FROM my_bids) -- exclude an auction the user has already bid on
         ORDER BY ps.peerCount DESC, Auction.endDate ASC, Auction.auctionId
+        LIMIT 10
         SQL;
     $stmt = $pdo->prepare($query);
     $stmt->execute([$_SESSION['userId'], $_SESSION['userId'], $_SESSION['userId']]);

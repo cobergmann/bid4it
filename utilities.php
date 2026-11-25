@@ -2,34 +2,33 @@
 
 // display_time_remaining:
 // Helper function to figure out what time to display
-function display_time_remaining($interval) {
-
-    if ($interval->days == 0 && $interval->h == 0) {
-      // Less than one hour remaining, print mins + seconds
-      $time_remaining = $interval->format('%im %Ss');
-    }
-    else if ($interval->days == 0) {
-      // Less than one day remaining print hrs + mins
-      $time_remaining = $interval->format('%hh %im');
-    }
-    else {
-      // Over one day remaining, print days + hrs
-      $time_remaining = $interval->format('%ad %hh');
-    }
+function display_time_remaining($interval)
+{
+  if ($interval->days == 0 && $interval->h == 0) {
+    // Less than one hour remaining, print mins + seconds
+    $time_remaining = $interval->format('%im %Ss');
+  } else if ($interval->days == 0) {
+    // Less than one day remaining print hrs + mins
+    $time_remaining = $interval->format('%hh %im');
+  } else {
+    // Over one day remaining, print days + hrs
+    $time_remaining = $interval->format('%ad %hh');
+  }
 
   return $time_remaining;
-
 }
 
-//html escape helper function
-function h($text) {
-  return htmlspecialchars((string)$text, ENT_QUOTES, 'UTF-8');
+// html escape helper function
+function h($text)
+{
+  return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8');
 }
 
 // get_categories function
 // Returns the list of categories read from the database.
 // Dropdown will always match the schema, avoids storing copy in PHP code.
-function get_categories($pdo) {
+function get_categories($pdo)
+{
   $sql = "SELECT COLUMN_TYPE
           FROM information_schema.COLUMNS
           WHERE TABLE_SCHEMA = DATABASE()
@@ -46,12 +45,12 @@ function get_categories($pdo) {
 // listing_summary function
 // gets shared pieces of text used by both listing layouts below
 // returns short description with number of bids and time remaining.
-function listing_summary($desc, $num_bids, $end_time, $max_desc_length) {
+function listing_summary($desc, $num_bids, $end_time, $max_desc_length)
+{
   // cut off long descriptions
   if (mb_strlen($desc) > $max_desc_length) {
     $desc_shortened = mb_substr($desc, 0, $max_desc_length) . '...';
-  }
-  else {
+  } else {
     $desc_shortened = $desc;
   }
 
@@ -62,8 +61,7 @@ function listing_summary($desc, $num_bids, $end_time, $max_desc_length) {
   $now = new DateTime();
   if ($now > $end_time) {
     $time_remaining = 'This auction has ended';
-  }
-  else {
+  } else {
     $time_to_end = date_diff($now, $end_time);
     $time_remaining = display_time_remaining($time_to_end) . ' remaining';
   }
@@ -73,8 +71,8 @@ function listing_summary($desc, $num_bids, $end_time, $max_desc_length) {
 
 // print_listing_li:
 // This function prints an HTML <li> element containing an auction listing
-// (used by the "list" view). $category is optional.
-function print_listing_li($item_id, $title, $desc, $price, $num_bids, $end_time, $category = null)
+// (used by the "list" view). $category and peer_bids is optional.
+function print_listing_li($item_id, $title, $desc, $price, $num_bids, $end_time, $category = null, $peer_bids = null)
 {
   list($desc_shortened, $bids_text, $time_remaining) =
     listing_summary($desc, $num_bids, $end_time, 250);
@@ -83,14 +81,20 @@ function print_listing_li($item_id, $title, $desc, $price, $num_bids, $end_time,
   if ($category !== null) {
     $category_badge = ' <span class="badge badge-secondary align-middle">' . h($category) . '</span>';
   }
+  $peer_badge = '';
+  if ($peer_bids !== null) {
+    $peer_badge = ' <span class="badge badge-info align-middle">'
+      . h($peer_bids)
+      . ($peer_bids == 1 ? ' similar buyer' : ' similar buyers')
+      . '</span>';
+  }
 
   // Print HTML
-  echo('
+  echo ('
     <li class="list-group-item d-flex justify-content-between">
-    <div class="p-2 mr-5"><h5><a href="listing.php?item_id=' . (int)$item_id . '">' . h($title) . '</a>' . $category_badge . '</h5>' . h($desc_shortened) . '</div>
+    <div class="p-2 mr-5"><h5><a href="listing.php?item_id=' . (int) $item_id . '">' . h($title) . '</a>' . $category_badge . $peer_badge . '</h5>' . h($desc_shortened) . '</div>
     <div class="text-center text-nowrap"><span style="font-size: 1.5em">£' . number_format($price, 2) . '</span><br/>' . $bids_text . '<br/>' . $time_remaining . '</div>
-  </li>'
-  );
+  </li>');
 }
 
 // print_listing_card:
@@ -101,12 +105,12 @@ function print_listing_card($item_id, $title, $desc, $price, $num_bids, $end_tim
   list($desc_shortened, $bids_text, $time_remaining) =
     listing_summary($desc, $num_bids, $end_time, 100);
 
-  echo('
+  echo ('
     <div class="col-sm-6 col-lg-4 mb-4">
       <div class="card h-100">
         <div class="card-body">
           <span class="badge badge-secondary mb-2">' . h($category) . '</span>
-          <h5 class="card-title"><a href="listing.php?item_id=' . (int)$item_id . '">' . h($title) . '</a></h5>
+          <h5 class="card-title"><a href="listing.php?item_id=' . (int) $item_id . '">' . h($title) . '</a></h5>
           <p class="card-text">' . h($desc_shortened) . '</p>
         </div>
         <div class="card-footer d-flex justify-content-between">
@@ -114,8 +118,28 @@ function print_listing_card($item_id, $title, $desc, $price, $num_bids, $end_tim
           <small class="text-muted text-right">' . $bids_text . '<br/>' . $time_remaining . '</small>
         </div>
       </div>
-    </div>'
-  );
+    </div>');
+}
+
+// print_listings:
+// This function iterates through an array of rows and prints each in an HTML <li> element containing an auction listing
+// (used to show the list view on "Recommended"). $peerCount is optional.
+function print_listings(array $rows)
+{
+  ?>
+    <ul class="list-group">
+    <?php
+    foreach ($rows as $row) {
+      $end_date = new DateTime($row['endDate']);
+      if (isset($row['peerCount'])) {
+        print_listing_li($row['auctionId'], $row['title'], $row['itemDescription'], $row['currentPrice'], $row['numBids'], $end_date, $row['category'], $row['peerCount']);
+      } else {
+        print_listing_li($row['auctionId'], $row['title'], $row['itemDescription'], $row['currentPrice'], $row['numBids'], $end_date, $row['category']);
+      }
+    }
+    ?>
+    </ul>
+    <?php
 }
 
 ?>
