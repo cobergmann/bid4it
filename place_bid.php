@@ -90,6 +90,19 @@ try {
     }
 
     // 4. Check buyer eligibility
+
+    // Reject auctions whose seller no longer exists
+
+    if ($auction['sellerId'] === null || (int)$auction['sellerId'] === 0) {
+        $pdo->rollBack();
+        reject_bid(
+            "This auction is no longer available for bidding.",
+            $auctionId
+        );
+    }
+
+    // Prevent sellers from bidding on their own auctions
+
     if ((int)$auction['sellerId'] === (int)$_SESSION['userId']) {
         $pdo->rollBack();
         reject_bid("You cannot bid on your own auction.", $auctionId);
