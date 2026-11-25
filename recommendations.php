@@ -78,7 +78,7 @@ if ($has_bids) {
             COALESCE(bs.numBids, 0) AS numBids,
             Auction.endDate,
             Auction.category,
-            ps.peerCount AS peerCount
+            ps.peerCount
         FROM Auction
         LEFT JOIN bid_stats AS bs ON bs.auctionId = Auction.auctionId
         JOIN peer_stats AS ps ON ps.auctionId = Auction.auctionId -- count the number of peers on an auction to rank (drops 0s)
