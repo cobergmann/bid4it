@@ -305,7 +305,55 @@ to go and bid. A user with nothing in either section is told there is nothing
 to recommend. A section with no rows is left out altogether, rather than
 printing a heading above an empty list.
 
----
+## Listing images
+
+`AuctionImage` stores paths, never binaries. One row per image, with
+`displayOrder` fixing the order the seller chose and `UNIQUE (auctionId,
+displayOrder)` keeping two images out of the same position. Deleting an
+auction cascades to its images.
+
+Paths are relative to the repository root, which is also the document root
+that `php -S` serves, so a stored `imagePath` is already a usable URL and
+nothing has to rewrite it.
+
+`thumbnail_html()` in `utilities.php` builds every `<img>` on the site. It is
+the one place the placeholder fallback and the escaping live, so a listing
+with no image of its own can never render a broken tag. Its `$alt` argument
+defaults to empty, which is correct for the browse layouts — the title sits
+beside the image as a link, so the image adds nothing for a screen reader.
+The listing page's main photo carries meaning on its own and passes the
+auction title instead.
+
+**Browse** shows one thumbnail per result. It comes from a scalar subquery in
+the `SELECT` list, not a join, and that is on purpose: an auction with three
+images joined against `AuctionImage` would come back as three rows, which
+would both duplicate the card and disagree with the separate `COUNT(*)` that
+drives paging. A subquery cannot change the row count. It orders by
+`displayOrder` and takes the first, so the thumbnail survives the first image
+being deleted later.
+
+**The listing page** shows all of an auction's images, and runs its own query
+for them rather than widening the main one, for the same reason. The first is
+rendered large; the rest become a strip of thumbnails below it, shown only
+when there is more than one — with a single image the strip would just repeat
+the photo above it. Each thumbnail is a `<button>`, so it is reachable by
+keyboard and not only by mouse.
+
+Clicking a thumbnail calls `showImage()`, which reads the path off the clicked
+button's own image and assigns it to the large one. No request is made,
+because nothing is being saved: every path is already in the page when PHP
+renders it. Contrast the watchlist buttons on the same page, which do need
+AJAX, because they change a row the server has to remember.
+
+**Images cannot be uploaded yet.** They reach the database through `seed.sql`
+only, so an auction created through the site will show the placeholder.
+
+## Running without Docker (XAMPP, MAMP, or a marker's machine)
+
+Docker is only this project's development convenience. **Nothing in the
+submitted system depends on it.** `schema.sql` and `seed.sql` are plain,
+portable SQL, and the PHP connects to MariaDB or MySQL over TCP like any other
+client, so the site runs unchanged on a *AMP stack.
 
 ## Running without Docker
 
@@ -369,4 +417,6 @@ Auctions 6 and 7 are the ones that end within the hour, so they will have
 closed if the data has been loaded for a while. Run `make db-reset` before
 recording to refresh them.
 
-Image rows hold paths only. No image files are committed.
+The 28 `AuctionImage` rows point at files in `images/auctions/`, which are
+committed so that a fresh `make db-reset` renders a complete demo. Listings
+with no image of their own fall back to `images/placeholder_image.jpeg`.

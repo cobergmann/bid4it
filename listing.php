@@ -52,6 +52,12 @@
   $stmt->execute([$item_id]);
   $bids = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
+  // Retrieve the listing's images, in the order the seller arranged them
+  $query = 'SELECT imagePath FROM AuctionImage WHERE auctionId = ? ORDER BY displayOrder ASC';
+  $stmt = $pdo->prepare($query);
+  $stmt->execute([$item_id]);
+  $image_paths = $stmt->fetchAll(PDO::FETCH_COLUMN);
+
 
   // TODO: Note: Auctions that have ended may pull a different set of data,
   //       like whether the auction ended in a sale or was cancelled due
@@ -114,6 +120,34 @@
 
 <div class="row"> <!-- Row #2 with auction description + bidding info -->
   <div class="col-sm-8"> <!-- Left col with item info -->
+
+  <!-- Main image. A listing with no images falls through. -->
+  <div class="itemMainImage">
+<?php
+echo thumbnail_html(
+  $image_paths[0] ?? null,
+  'id="main_image" class="img-fluid" style="max-height: 400px; object-fit: contain"',
+  $image_paths ? $title : 'No photo provided for this listing'
+);
+?>
+  </div>
+
+  <!-- Only show thumbnail strip if there is more than one image. -->
+<?php if (count($image_paths) > 1): ?>
+  <div class="d-flex flex-wrap mt-2">
+<?php foreach ($image_paths as $i => $path): ?>
+    <button type="button" class="btn p-0 mr-2 mb-2" onclick="showImage(this)">
+<?php
+    echo thumbnail_html(
+      $path,
+      'class="img-thumbnail" style="width: 72px; height: 72px; object-fit: cover"',
+      'Photo ' . ($i + 1) . ' of ' . count($image_paths)
+    );
+    ?>
+    </button>
+<?php endforeach; ?>
+  </div>
+<?php endif; ?>
 
   <!-- item description and details -->
     <div class="itemDescription">
@@ -326,4 +360,10 @@ function removeFromWatchlist(button) {
   }); // End of AJAX call
 
 } // End of addToWatchlist func
+
+// Put the clicked image as the main image
+function showImage(button) {
+  var thumbnail = button.querySelector('img');
+  document.getElementById('main_image').src = thumbnail.src;
+}
 </script>
