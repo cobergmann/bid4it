@@ -12,8 +12,7 @@ An auction platform developed as coursework for UCL's COMP0178.
 
 ## First-time setup
 
-You need **Docker Desktop** and **PHP** installed. Nothing else — the MariaDB
-client runs inside the container, so there is no database client to install.
+You need Docker Desktop, PHP and Composer installed. Run make db for database setup, then make dev to start the website and install PHP dependencies automatically.
 
 1. Install and start [Docker Desktop](https://www.docker.com/products/docker-desktop/).
 2. Open a terminal at the project root.
@@ -43,6 +42,19 @@ applied to an empty database, so a reset is what picks up your changes.
 
 To stop the web server, press `ctrl-c` in the terminal running it. To stop the
 database too, run `make db-down`.
+
+
+### Testing emails
+
+PHPMailer is installed automatically when running `make dev`.
+
+Mailpit is started through Docker Compose and captures test emails locally.
+
+- Website: http://localhost:8080
+- Mailpit inbox: http://localhost:8025
+
+Emails are not delivered to real inboxes. Mailpit is used for local testing.
+
 
 ## Sessions and authentication
 
