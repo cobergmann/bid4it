@@ -74,10 +74,10 @@ function listing_summary($desc, $num_bids, $end_time, $max_desc_length)
 // placeholder when the auction has no image of its own. Only the fallback and
 // the escaping are common to both layouts, so each caller passes the
 // attributes that differ (Bootstrap class, dimensions).
-function thumbnail_html($thumb_path, $attributes)
+function thumbnail_html($thumb_path, $attributes, $alt = '')
 {
   $image_src = $thumb_path ?? 'images/placeholder_image.jpeg';
-  return '<img src="' . h($image_src) . '" alt="" ' . $attributes . '>';
+  return '<img src="' . h($image_src) . '" alt="' . h($alt) . '" ' . $attributes . '>';
 }
 
 // print_listing_li:
