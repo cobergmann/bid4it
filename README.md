@@ -404,9 +404,10 @@ Two other files stop this drifting:
 
 `.vscode/settings.json` names pretty-php as the PHP formatter and turns on
 format-on-save; `.vscode/extensions.json` recommends the extension so a fresh
-clone prompts for it. Format-on-save is safe here precisely because the whole
-repository is already formatted — saving a file you have not edited produces no
-diff at all.
+clone prompts for it. Format-on-save is safe here because every file the rules cover already
+satisfies them, so saving a file you have not edited leaves it byte-identical.
+The vendored Bootstrap builds under `css/` and `js/` are exempted in
+`.editorconfig`, since they should only change when the library is upgraded.
 
 ## Configuration
 

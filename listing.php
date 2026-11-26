@@ -232,7 +232,7 @@ echo thumbnail_html(
      <!-- Result of the auction printed here -->
       <br><?php echo h($outcome); ?></p>
 <?php else: ?>
-     Auction ends <?php echo (date_format($end_time, 'j M H:i') . $time_remaining) ?></p>  
+     Auction ends <?php echo (date_format($end_time, 'j M H:i') . $time_remaining) ?></p>
 
 
     <p class="lead">
@@ -279,7 +279,7 @@ echo thumbnail_html(
 
   <?php endif; ?>
 
-  
+
   </div> <!-- End of right col with bidding info -->
 
 </div> <!-- End of row #2 -->
@@ -289,7 +289,7 @@ echo thumbnail_html(
 <?php include_once ('footer.php') ?>
 
 
-<script> 
+<script>
 // JavaScript functions: addToWatchlist and removeFromWatchlist.
 
 function addToWatchlist(button) {
@@ -301,12 +301,12 @@ function addToWatchlist(button) {
     type: "POST",
     data: {functionname: 'add_to_watchlist', arguments: [<?php echo ($item_id); ?>]},
 
-    success: 
+    success:
       function (obj, textstatus) {
         // Callback function for when call is successful and returns obj
         console.log("Success");
         var objT = obj.trim();
- 
+
         if (objT == "success") {
           $("#watch_nowatch").hide();
           $("#watch_watching").show();
@@ -333,12 +333,12 @@ function removeFromWatchlist(button) {
     type: "POST",
     data: {functionname: 'remove_from_watchlist', arguments: [<?php echo ($item_id); ?>]},
 
-    success: 
+    success:
       function (obj, textstatus) {
         // Callback function for when call is successful and returns obj
         console.log("Success");
         var objT = obj.trim();
- 
+
         if (objT == "success") {
           $("#watch_watching").hide();
           $("#watch_nowatch").show();

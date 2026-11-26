@@ -3,6 +3,9 @@
     "editor.defaultFormatter": "lkrms.pretty-php",
     "editor.formatOnSave": true
   },
+  "[markdown]": {
+    "files.trimTrailingWhitespace": false
+  },
   "files.eol": "\n",
   "files.insertFinalNewline": true,
   "files.trimTrailingWhitespace": true

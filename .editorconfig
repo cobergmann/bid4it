@@ -19,3 +19,13 @@ indent_style = tab
 
 [*.md]
 trim_trailing_whitespace = false
+
+# Vendored Bootstrap builds. These should only ever change when the library
+# is upgraded, so no editor rule may rewrite them on save.
+[css/bootstrap*]
+insert_final_newline = false
+trim_trailing_whitespace = false
+
+[js/bootstrap*]
+insert_final_newline = false
+trim_trailing_whitespace = false
