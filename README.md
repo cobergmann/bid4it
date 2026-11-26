@@ -121,82 +121,139 @@ The duplicate-key `catch` is the one failure that still ends on a bare page
 rather than the form. It fires only when two registrations race past the
 `SELECT` checks.
 
-## Recommendations
 
-`recommendations.php` shows a buyer open auctions they might want to bid on, in
-two sections. It takes no input: everything is derived from the signed-in
-user's own bid history.
+## Bidding
 
-Three queries run. The first is an `EXISTS` probe that answers a single
-question — has this user ever bid? The other two build the sections, and share
-their opening CTEs: `my_bids`, the auctions the user has bid on;
-`my_categories`, the distinct categories of those auctions, selected from
-`my_bids`; and `bid_stats`, the highest bid and the bid count per auction.
+Buyers can place bids on active auctions and track their bidding activity.
 
-**More in categories you've bid on** returns open auctions whose category
-appears in `my_categories`.
+### Placing bids
 
-**Buyers with similar interests are bidding on** is the collaborative step, and
-the one E6 asks for. A fourth CTE, `my_peers`, collects every *other* buyer who
-has bid in one of the user's categories; the main query then returns the open
-auctions those peers are currently bidding on, in any category. `Bid` is what
-carries the peers back to auctions, since a buyer id lives there and not on
-`Auction`.
+`place_bid.php` checks that:
+- The user is logged in as a buyer.
+- The auction is active and has a valid seller.
+- Buyers cannot bid on their own auctions.
+- The bid meets the starting price and exceeds the current highest bid.
 
-`bid_stats` is attached with a `LEFT JOIN` so auctions that have no bids yet
-survive the join, and `COALESCE` replaces the `NULL`s it leaves with the
-starting price and a count of zero — a listing with no bids still has to show a
-price.
+Valid bids are saved in the database. Invalid bids show an error message on the listing page.
 
-Both section queries exclude auctions that have ended or lost their seller,
-auctions the user is selling themselves (a dual-role account reaches both sides
-of the site), and auctions the user has already bid on. `my_peers` excludes the
-user as well, or they would come back as their own nearest neighbour.
+Database transactions help prevent conflicting bids.
 
-Wherever every open auction has at least one bid — which is true of the seed
-data — the peer set contains the whole category set, so the two sections are
-deduplicated in PHP and the category section keeps anything they share. That
-section is not redundant, though: an auction nobody has bid on yet cannot have
-a peer bidding on it, so a brand-new listing can only ever appear there.
+### Live bidding
 
-An empty result is three situations, not one. A user who has never bid is told
-to go and bid. A user with nothing in either section is told there is nothing
-to recommend. A section with no rows is left out altogether, rather than
-printing a heading above an empty list.
+`get_bids.php` and `js/live_bids.js` update the current price and ten most recent bids every 5 seconds, without refreshing the page.
 
-## Running without Docker (XAMPP, MAMP, or a marker's machine)
+### My Bids
 
-Docker is only this project's development convenience. **Nothing in the
-submitted system depends on it.** `schema.sql` and `seed.sql` are plain,
-portable SQL, and the PHP connects to MariaDB or MySQL over TCP like any other
-client, so the site runs unchanged on a *AMP stack.
+`mybids.php` displays auctions a buyer has bid on, including:
+- Their highest bid and the current highest bid
+- Whether they are the highest bidder or have been outbid
+- Whether the auction has ended
 
-Both files have been verified to import with no errors, and with the `CHECK`
-constraints enforced, on MariaDB 11.4 and on MySQL 8.4.
+---
 
-To run it under XAMPP or MAMP:
+## Email notifications
 
-1. Start Apache and MySQL from the control panel.
-2. In phpMyAdmin, create a database named `bid4it`.
-3. Import `db/schema.sql` into it, then import `db/seed.sql`.
-4. Copy `config.example.ini` to `config.ini` and set `DB_USER`, `DB_PASS` and
-   `DB_PORT` to match that stack (XAMPP's default is user `root` with an empty
-   password).
-5. Place the project in the stack's document root, or just run `php -S
-   localhost:8080` from the project root — the built-in server works fine
-   against an external database.
+bid4it supports two types of email notifications.
 
-Worth knowing:
+### 1. Outbid notifications
 
-- A stack old enough to ship MySQL 5.7 will **parse the `CHECK` constraints and
-  silently ignore them** — no error, no enforcement. MySQL 8.0.16+ and
-  MariaDB 10.2.1+ enforce them properly.
+When another buyer places a higher bid:
+- `place_bid.php` identifies the previous highest bidder.
+- An `outbid` notification is saved in the database.
+- `send_notification_email.php` sends an email to that buyer.
 
-Because `config.ini` is gitignored, it will not be present in a fresh clone or
-a `git archive` export. The database connection code should therefore read
-`config.example.ini` first and let `config.ini` override it where present —
-the same layering the Makefile does — so the site works without a `config.ini`
-at all.
+If sending the email fails, the new bid is still saved.
+
+### 2. Auction-end notifications
+
+`process_ended_auctions.php` checks auctions that have ended.
+
+If the highest bid meets the reserve price, two notifications are created:
+- **Winning buyer (`bought`):** Congratulations! You won the auction.
+- **Seller (`sold`):** Your item has been sold.
+
+Auctions without bids or with an unmet reserve price are skipped.
+
+The script checks for existing notifications to avoid creating duplicates on repeated runs.
+
+### Automatic auction-end checking
+
+`scripts/auction_end_worker.sh` checks for ended auctions every 60 seconds.
+
+Start it in a separate terminal:
+
+```bash
+PHP_BIN=/Applications/XAMPP/xamppfiles/bin/php \
+./scripts/auction_end_worker.sh --all
+```
+
+**Important:** Keep this terminal running. The worker does not start automatically with the website.
+
+### Testing emails with Mailpit
+
+We use **Mailpit**, a local test inbox, instead of Gmail for now. Emails can be tested without sending messages to real addresses.
+
+**First-time setup:**
+
+1. Run `composer install` to install PHPMailer.
+2. Start Mailpit using Docker:
+
+```bash
+docker run -d --name bid4it-mailpit \
+  -p 127.0.0.1:8025:8025 \
+  -p 127.0.0.1:1025:1025 \
+  axllent/mailpit
+```
+
+If Mailpit is already installed but stopped, run:
+
+```bash
+docker start bid4it-mailpit
+```
+
+**Open the test inbox:** http://localhost:8025
+
+**Test outbid emails:**
+
+1. Log in as Buyer A and place a bid on an active auction.
+2. Log in as Buyer B and place a higher bid.
+3. Check Mailpit for Buyer A's notification.
+
+**Test auction-end emails:**
+
+1. Choose an ended auction with a winning bid meeting the reserve price.
+2. Run the processor using that auction's ID:
+
+```bash
+/Applications/XAMPP/xamppfiles/bin/php process_ended_auctions.php 17
+```
+
+3. Check Mailpit for the buyer and seller emails.
+
+Replace `17` with the actual auction ID.
+
+To test automatic notifications, keep the worker running and let an active test auction reach its end time.
+
+**Note:** Mailpit captures emails locally. Real Gmail delivery can be configured later.
+
+---
+
+## Running without Docker
+
+The website can also run using XAMPP or MAMP instead of Docker.
+
+1. Start Apache and MySQL.
+2. Create a database called `bid4it` in phpMyAdmin.
+3. Import `db/schema.sql`, followed by `db/seed.sql`.
+4. Copy `config.example.ini` to `config.ini` and update the database connection settings.
+5. Run the site using your local web server or `php -S localhost:8080` from the project folder.
+
+Docker is still used for Mailpit in the email-testing instructions above.
+
+The local `config.ini` is ignored by Git and should not be committed.
+
+
+
 
 ## Configuration
 
