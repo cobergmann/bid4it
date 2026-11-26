@@ -1,0 +1,31 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.php]
+indent_style = space
+indent_size = 4
+
+[*.{js,css,json,yml,yaml,html}]
+indent_style = space
+indent_size = 2
+
+[Makefile]
+indent_style = tab
+
+[*.md]
+trim_trailing_whitespace = false
+
+# Vendored Bootstrap builds. These should only ever change when the library
+# is upgraded, so no editor rule may rewrite them on save.
+[css/bootstrap*]
+insert_final_newline = false
+trim_trailing_whitespace = false
+
+[js/bootstrap*]
+insert_final_newline = false
+trim_trailing_whitespace = false

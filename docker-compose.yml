@@ -43,8 +43,8 @@ services:
     ports:
       - "127.0.0.1:8025:8025"
       - "127.0.0.1:1025:1025"
-  
-  
+
+
   phpmyadmin:
     image: phpmyadmin:5.2
     container_name: bid4it-phpmyadmin

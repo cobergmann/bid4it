@@ -32,9 +32,9 @@ require_once __DIR__ . '/auth.php';  // get the session
 // Displays either login or logout on the right, depending on user's
 // current status (session).
 if (is_logged_in()) {
-  echo '<a class="nav-link" href="logout.php">Logout</a>';
+    echo '<a class="nav-link" href="logout.php">Logout</a>';
 } else {
-  echo '<button type="button" class="btn nav-link" data-toggle="modal" data-target="#loginModal">Login</button>';
+    echo '<button type="button" class="btn nav-link" data-toggle="modal" data-target="#loginModal">Login</button>';
 }
 ?>
 
@@ -48,7 +48,7 @@ if (is_logged_in()) {
     </li>
 <?php
 if (is_buyer()) {
-  echo ("
+    echo ("
 \t<li class=\"nav-item mx-1\">
       <a class=\"nav-link\" href=\"mybids.php\">My Bids</a>
     </li>
@@ -57,7 +57,7 @@ if (is_buyer()) {
     </li>");
 }
 if (is_seller()) {
-  echo ("
+    echo ("
 \t<li class=\"nav-item mx-1\">
       <a class=\"nav-link\" href=\"mylistings.php\">My Listings</a>
     </li>
@@ -71,11 +71,11 @@ if (is_seller()) {
 
 <?php
 if (isset($_SESSION['flash'])) {
-  echo '<div class="container my-3">'
-    . '<div class="alert alert-success" role="alert">'
-    . htmlspecialchars($_SESSION['flash'])
-    . '</div></div>';
-  unset($_SESSION['flash']);  // only show this once after registration
+    echo '<div class="container my-3">'
+        . '<div class="alert alert-success" role="alert">'
+        . htmlspecialchars($_SESSION['flash'])
+        . '</div></div>';
+    unset($_SESSION['flash']);  // only show this once after registration
 }
 ?>
 

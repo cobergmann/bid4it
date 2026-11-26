@@ -3,17 +3,17 @@
 require_once __DIR__ . '/vendor/autoload.php';
 
 // Send a stored notification to the Mailpit test inbox
-function send_notification_email(PDO $pdo, int $notificationId) {
-
+function send_notification_email(PDO $pdo, int $notificationId)
+{
     // 1. Find the notification and recipient email
     $stmt = $pdo->prepare(
-        "SELECT n.notificationTitle,
+        'SELECT n.notificationTitle,
                 n.notificationMessage,
                 n.deliveredAt,
                 u.email
          FROM Notification n
          JOIN User u ON u.userId = n.userId
-         WHERE n.notificationId = ?"
+         WHERE n.notificationId = ?'
     );
 
     $stmt->execute([$notificationId]);
@@ -49,10 +49,10 @@ function send_notification_email(PDO $pdo, int $notificationId) {
 
     // 5. Record successful SMTP handoff
     $stmt = $pdo->prepare(
-        "UPDATE Notification
+        'UPDATE Notification
          SET deliveredAt = NOW()
          WHERE notificationId = ?
-           AND deliveredAt IS NULL"
+           AND deliveredAt IS NULL'
     );
 
     $stmt->execute([$notificationId]);
