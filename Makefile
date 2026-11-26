@@ -5,6 +5,7 @@ include config.example.ini
 -include config.ini
 
 PORT ?= 8080
+PHP_BIN ?= php
 URL = http://localhost:$(PORT)
 
 COMPOSE = docker compose --env-file config.ini
@@ -73,12 +74,18 @@ db-reset: config.ini
 db-shell: db-up
 	@$(COMPOSE) exec -e MYSQL_PWD=$(DB_PASS) db mariadb -u$(DB_USER) $(DB_NAME)
 
+COMPOSER_CMD ?= composer
+
+.PHONY: deps
+deps:
+	@$(COMPOSER_CMD) install --no-interaction
+
 .PHONY: dev
-dev: db-up
+dev: db-up deps
 	@echo ""
 	@echo "bid4it ready at $(URL)"
 	@echo "phpMyAdmin at http://localhost:$(PMA_PORT)"
 	@echo "press ctrl-c to stop"
 	@echo ""
 	@sleep 0.5 && open $(URL)
-	@php -S localhost:$(PORT)
+	@$(PHP_BIN) -S localhost:$(PORT)

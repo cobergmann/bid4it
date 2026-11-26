@@ -12,8 +12,7 @@ An auction platform developed as coursework for UCL's COMP0178.
 
 ## First-time setup
 
-You need **Docker Desktop** and **PHP** installed. Nothing else — the MariaDB
-client runs inside the container, so there is no database client to install.
+You need Docker Desktop, PHP and Composer installed. Run make db for database setup, then make dev to start the website and install PHP dependencies automatically.
 
 1. Install and start [Docker Desktop](https://www.docker.com/products/docker-desktop/).
 2. Open a terminal at the project root.
@@ -43,6 +42,19 @@ applied to an empty database, so a reset is what picks up your changes.
 
 To stop the web server, press `ctrl-c` in the terminal running it. To stop the
 database too, run `make db-down`.
+
+
+### Testing emails
+
+PHPMailer is installed automatically when running `make dev`.
+
+Mailpit is started through Docker Compose and captures test emails locally.
+
+- Website: http://localhost:8080
+- Mailpit inbox: http://localhost:8025
+
+Emails are not delivered to real inboxes. Mailpit is used for local testing.
+
 
 ## Sessions and authentication
 
@@ -120,6 +132,123 @@ invalid control. Anything echoed back into the form goes through
 The duplicate-key `catch` is the one failure that still ends on a bare page
 rather than the form. It fires only when two registrations race past the
 `SELECT` checks.
+
+
+## Bidding
+
+Buyers can place bids on active auctions and track their bidding activity.
+
+### Placing bids
+
+`place_bid.php` checks that:
+- The user is logged in as a buyer.
+- The auction is active and has a valid seller.
+- Buyers cannot bid on their own auctions.
+- The bid meets the starting price and exceeds the current highest bid.
+
+Valid bids are saved in the database. Invalid bids show an error message on the listing page.
+
+Database transactions help prevent conflicting bids.
+
+### Live bidding
+
+`get_bids.php` and `js/live_bids.js` update the current price and ten most recent bids every 5 seconds, without refreshing the page.
+
+### My Bids
+
+`mybids.php` displays auctions a buyer has bid on, including:
+- Their highest bid and the current highest bid
+- Whether they are the highest bidder or have been outbid
+- Whether the auction has ended
+
+---
+
+## Email notifications
+
+bid4it supports two types of email notifications.
+
+### 1. Outbid notifications
+
+When another buyer places a higher bid:
+- `place_bid.php` identifies the previous highest bidder.
+- An `outbid` notification is saved in the database.
+- `send_notification_email.php` sends an email to that buyer.
+
+If sending the email fails, the new bid is still saved.
+
+### 2. Auction-end notifications
+
+`process_ended_auctions.php` checks auctions that have ended.
+
+If the highest bid meets the reserve price, two notifications are created:
+- **Winning buyer (`bought`):** Congratulations! You won the auction.
+- **Seller (`sold`):** Your item has been sold.
+
+Auctions without bids or with an unmet reserve price are skipped.
+
+The script checks for existing notifications to avoid creating duplicates on repeated runs.
+
+### Automatic auction-end checking
+
+`scripts/auction_end_worker.sh` checks for ended auctions every 60 seconds.
+
+Start it in a separate terminal:
+
+```bash
+PHP_BIN=/Applications/XAMPP/xamppfiles/bin/php \
+./scripts/auction_end_worker.sh --all
+```
+
+**Important:** Keep this terminal running. The worker does not start automatically with the website.
+
+### Testing emails with Mailpit
+
+We use **Mailpit**, a local test inbox, instead of Gmail for now. Emails can be tested without sending messages to real addresses.
+
+**First-time setup:**
+
+1. Run `composer install` to install PHPMailer.
+2. Start Mailpit using Docker:
+
+```bash
+docker run -d --name bid4it-mailpit \
+  -p 127.0.0.1:8025:8025 \
+  -p 127.0.0.1:1025:1025 \
+  axllent/mailpit
+```
+
+If Mailpit is already installed but stopped, run:
+
+```bash
+docker start bid4it-mailpit
+```
+
+**Open the test inbox:** http://localhost:8025
+
+**Test outbid emails:**
+
+1. Log in as Buyer A and place a bid on an active auction.
+2. Log in as Buyer B and place a higher bid.
+3. Check Mailpit for Buyer A's notification.
+
+**Test auction-end emails:**
+
+1. Choose an ended auction with a winning bid meeting the reserve price.
+2. Run the processor using that auction's ID:
+
+```bash
+/Applications/XAMPP/xamppfiles/bin/php process_ended_auctions.php 17
+```
+
+3. Check Mailpit for the buyer and seller emails.
+
+Replace `17` with the actual auction ID.
+
+To test automatic notifications, keep the worker running and let an active test auction reach its end time.
+
+**Note:** Mailpit captures emails locally. Real Gmail delivery can be configured later.
+
+---
 
 ## Recommendations
 
@@ -226,32 +355,20 @@ submitted system depends on it.** `schema.sql` and `seed.sql` are plain,
 portable SQL, and the PHP connects to MariaDB or MySQL over TCP like any other
 client, so the site runs unchanged on a *AMP stack.
 
-Both files have been verified to import with no errors, and with the `CHECK`
-constraints enforced, on MariaDB 11.4 and on MySQL 8.4.
+## Running without Docker
 
-To run it under XAMPP or MAMP:
+The website can also run using XAMPP or MAMP instead of Docker.
 
-1. Start Apache and MySQL from the control panel.
-2. In phpMyAdmin, create a database named `bid4it`.
-3. Import `db/schema.sql` into it, then import `db/seed.sql`.
-4. Copy `config.example.ini` to `config.ini` and set `DB_USER`, `DB_PASS` and
-   `DB_PORT` to match that stack (XAMPP's default is user `root` with an empty
-   password).
-5. Place the project in the stack's document root, or just run `php -S
-   localhost:8080` from the project root — the built-in server works fine
-   against an external database.
+1. Start Apache and MySQL.
+2. Create a database called `bid4it` in phpMyAdmin.
+3. Import `db/schema.sql`, followed by `db/seed.sql`.
+4. Copy `config.example.ini` to `config.ini` and update the database connection settings.
+5. Run the site using your local web server or `php -S localhost:8080` from the project folder.
 
-Worth knowing:
+Docker is still used for Mailpit in the email-testing instructions above.
 
-- A stack old enough to ship MySQL 5.7 will **parse the `CHECK` constraints and
-  silently ignore them** — no error, no enforcement. MySQL 8.0.16+ and
-  MariaDB 10.2.1+ enforce them properly.
+The local `config.ini` is ignored by Git and should not be committed.
 
-Because `config.ini` is gitignored, it will not be present in a fresh clone or
-a `git archive` export. The database connection code should therefore read
-`config.example.ini` first and let `config.ini` override it where present —
-the same layering the Makefile does — so the site works without a `config.ini`
-at all.
 
 ## Configuration
 
