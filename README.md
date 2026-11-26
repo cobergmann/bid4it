@@ -370,6 +370,44 @@ Docker is still used for Mailpit in the email-testing instructions above.
 The local `config.ini` is ignored by Git and should not be committed.
 
 
+## Code style
+
+Every PHP file here is formatted by [pretty-php](https://github.com/lkrms/pretty-php),
+pinned in `composer.json` so everyone runs the same version. Format the
+repository before committing:
+
+```
+vendor/bin/pretty-php .
+```
+
+To check without writing anything, which is the useful one before opening a
+pull request:
+
+```
+vendor/bin/pretty-php --check .
+```
+
+It exits non-zero when a file needs formatting.
+
+`.prettyphp` holds the settings. pretty-php reads a config file in preference
+to command-line options, and the VS Code extension reads that same file, so the
+editor and the terminal cannot disagree about what correct looks like.
+
+Two other files stop this drifting:
+
+- `.gitattributes` stores every text file with LF endings and checks them out
+  the same way. Without it an editor writing CRLF turns a one-line change into
+  a diff touching every line of the file, which is unreviewable and conflicts
+  with everything else in flight.
+- `.editorconfig` carries indentation, charset and trailing-whitespace rules to
+  editors that are not VS Code.
+
+`.vscode/settings.json` names pretty-php as the PHP formatter and turns on
+format-on-save; `.vscode/extensions.json` recommends the extension so a fresh
+clone prompts for it. Format-on-save is safe here precisely because the whole
+repository is already formatted — saving a file you have not edited produces no
+diff at all.
+
 ## Configuration
 
 `config.example.ini` holds the committed defaults. On first run the Makefile
