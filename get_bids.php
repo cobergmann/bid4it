@@ -20,7 +20,7 @@ if (!$auctionId || $auctionId <= 0) {
 try {
     // Check whether the auction exists
     $stmt = $pdo->prepare(
-        "SELECT auctionId FROM Auction WHERE auctionId = ?"
+        'SELECT auctionId FROM Auction WHERE auctionId = ?'
     );
     $stmt->execute([$auctionId]);
 
@@ -32,26 +32,24 @@ try {
 
     // Retrieve the 10 most recent bids
 
-
     $stmt = $pdo->prepare(
-        "SELECT b.bidId, b.amount, b.createdAt,
+        'SELECT b.bidId, b.amount, b.createdAt,
                 u.username AS bidderName
         FROM Bid b
         JOIN User u ON u.userId = b.buyerId
         WHERE b.auctionId = ?
         ORDER BY b.createdAt DESC, b.bidId DESC
-        LIMIT 10"
+        LIMIT 10'
     );
-
 
     $stmt->execute([$auctionId]);
     $bids = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
     // Retrieve the current highest bid
     $stmt = $pdo->prepare(
-        "SELECT MAX(amount)
+        'SELECT MAX(amount)
          FROM Bid
-         WHERE auctionId = ?"
+         WHERE auctionId = ?'
     );
 
     $stmt->execute([$auctionId]);
@@ -59,11 +57,10 @@ try {
 
     // Send the data back as JSON
     echo json_encode([
-    'auctionId' => $auctionId,
-    'highestBid' => $highestBid,
-    'bids' => $bids
-], JSON_PRETTY_PRINT);
-
+        'auctionId' => $auctionId,
+        'highestBid' => $highestBid,
+        'bids' => $bids
+    ], JSON_PRETTY_PRINT);
 } catch (PDOException $e) {
     error_log($e->getMessage());
     http_response_code(500);

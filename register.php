@@ -27,12 +27,12 @@ $oldAccountTypes = $oldInput['accountType'] ?? ['buyer'];
       </div>
       <small id="accountTypeHelp" class="form-text text-muted"><span class="text-danger">* Required.</span></small>
       <?php
-      if (isset($errors['accountType'])) {
-        echo '<div class="text-danger">'
-          . htmlspecialchars($errors['accountType'])
-          . '</div>';
-      }
-      ?>
+if (isset($errors['accountType'])) {
+    echo '<div class="text-danger">'
+        . htmlspecialchars($errors['accountType'])
+        . '</div>';
+}
+?>
 	</div>
   </div>
   <div class="form-group row">
@@ -41,12 +41,12 @@ $oldAccountTypes = $oldInput['accountType'] ?? ['buyer'];
       <input type="text" class="form-control <?= isset($errors['firstName']) ? 'is-invalid' : '' ?>" id="firstName" placeholder="firstName" name="firstName" maxlength="50" value="<?= ($oldInput['firstName'] ?? '') ? $oldInput['firstName'] : '' ?>">
       <small id="firstNameHelp" class="form-text text-muted"><span class="text-danger">* Required.</span></small>
       <?php
-      if (isset($errors['firstName'])) {
-        echo '<div class="invalid-feedback">'
-          . htmlspecialchars($errors['firstName'])
-          . '</div>';
-      }
-      ?>
+if (isset($errors['firstName'])) {
+    echo '<div class="invalid-feedback">'
+        . htmlspecialchars($errors['firstName'])
+        . '</div>';
+}
+?>
 	  </div>
   </div>
   <div class="form-group row">
@@ -55,12 +55,12 @@ $oldAccountTypes = $oldInput['accountType'] ?? ['buyer'];
       <input type="text" class="form-control <?= isset($errors['lastName']) ? 'is-invalid' : '' ?>" id="lastName" placeholder="lastName" name="lastName" maxlength="50" value="<?= $oldInput['lastName'] ?? '' ? $oldInput['lastName'] : '' ?>">
       <small id="lastNameHelp" class="form-text text-muted"><span class="text-danger">* Required.</span></small>
       <?php
-      if (isset($errors['lastName'])) {
-        echo '<div class="invalid-feedback">'
-          . htmlspecialchars($errors['lastName'])
-          . '</div>';
-      }
-      ?>
+if (isset($errors['lastName'])) {
+    echo '<div class="invalid-feedback">'
+        . htmlspecialchars($errors['lastName'])
+        . '</div>';
+}
+?>
 	  </div>
   </div>
   <div class="form-group row">
@@ -69,12 +69,12 @@ $oldAccountTypes = $oldInput['accountType'] ?? ['buyer'];
       <input type="text" class="form-control <?= isset($errors['username']) ? 'is-invalid' : '' ?>" id="username" placeholder="Username" name="username" maxlength="64" value="<?= $oldInput['username'] ?? '' ? $oldInput['username'] : '' ?>">
       <small id="usernameHelp" class="form-text text-muted"><span class="text-danger">* Required.</span></small>
       <?php
-      if (isset($errors['username'])) {
-        echo '<div class="invalid-feedback">'
-          . htmlspecialchars($errors['username'])
-          . '</div>';
-      }
-      ?>
+if (isset($errors['username'])) {
+    echo '<div class="invalid-feedback">'
+        . htmlspecialchars($errors['username'])
+        . '</div>';
+}
+?>
 	  </div>
   </div>
   <div class="form-group row">
@@ -83,12 +83,12 @@ $oldAccountTypes = $oldInput['accountType'] ?? ['buyer'];
       <input type="text" class="form-control <?= isset($errors['email']) ? 'is-invalid' : '' ?>" id="email" placeholder="Email" name="email" maxlength="255" value="<?= $oldInput['email'] ?? '' ? $oldInput['email'] : '' ?>">
       <small id="emailHelp" class="form-text text-muted"><span class="text-danger">* Required.</span></small>
       <?php
-      if (isset($errors['email'])) {
-        echo '<div class="invalid-feedback">'
-          . htmlspecialchars($errors['email'])
-          . '</div>';
-      }
-      ?>
+if (isset($errors['email'])) {
+    echo '<div class="invalid-feedback">'
+        . htmlspecialchars($errors['email'])
+        . '</div>';
+}
+?>
 	  </div>
   </div>
   <div class="form-group row">
@@ -97,12 +97,12 @@ $oldAccountTypes = $oldInput['accountType'] ?? ['buyer'];
       <input type="password" class="form-control <?= isset($errors['password']) ? 'is-invalid' : '' ?>" id="password" placeholder="Password" name="password" minlength="8">
       <small id="passwordHelp" class="form-text text-muted"><span class="text-danger">* Required.</span></small>
       <?php
-      if (isset($errors['password'])) {
-        echo '<div class="invalid-feedback">'
-          . htmlspecialchars($errors['password'])
-          . '</div>';
-      }
-      ?>
+if (isset($errors['password'])) {
+    echo '<div class="invalid-feedback">'
+        . htmlspecialchars($errors['password'])
+        . '</div>';
+}
+?>
     </div>
   </div>
   <div class="form-group row">
@@ -111,12 +111,12 @@ $oldAccountTypes = $oldInput['accountType'] ?? ['buyer'];
       <input type="password" class="form-control <?= isset($errors['passwordConfirmation']) ? 'is-invalid' : '' ?>" id="passwordConfirmation" placeholder="Enter password again" name="passwordConfirmation">
       <small id="passwordConfirmationHelp" class="form-text text-muted"><span class="text-danger">* Required.</span></small>
       <?php
-      if (isset($errors['passwordConfirmation'])) {
-        echo '<div class="invalid-feedback">'
-          . htmlspecialchars($errors['passwordConfirmation'])
-          . '</div>';
-      }
-      ?>
+if (isset($errors['passwordConfirmation'])) {
+    echo '<div class="invalid-feedback">'
+        . htmlspecialchars($errors['passwordConfirmation'])
+        . '</div>';
+}
+?>
     </div>
   </div>
   <div class="form-group row">

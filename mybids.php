@@ -10,7 +10,7 @@ $buyerId = $_SESSION['userId'];
 
 // Find the auctions this buyer has bid on
 $stmt = $pdo->prepare(
-    "SELECT
+    'SELECT
         a.auctionId,
         a.title,
         a.endDate,
@@ -33,7 +33,7 @@ $stmt = $pdo->prepare(
          GROUP BY auctionId
      ) overall ON a.auctionId = overall.auctionId
 
-     ORDER BY a.endDate DESC"
+     ORDER BY a.endDate DESC'
 );
 
 $stmt->execute([$buyerId]);
@@ -58,7 +58,7 @@ include_once 'header.php';
         <?php foreach ($auctions as $auction): ?>
 
             <?php
-            $isActive = (bool)$auction['isActive'];
+            $isActive = (bool) $auction['isActive'];
 
             $isLeading =
                 $auction['myHighestBid'] == $auction['highestBid'];
@@ -68,7 +68,7 @@ include_once 'header.php';
                 <div class="card-body">
 
                     <h5 class="card-title">
-                        <a href="listing.php?item_id=<?php echo (int)$auction['auctionId']; ?>">
+                        <a href="listing.php?item_id=<?php echo (int) $auction['auctionId']; ?>">
                             <?php echo htmlspecialchars($auction['title'], ENT_QUOTES, 'UTF-8'); ?>
                         </a>
                     </h5>
@@ -85,15 +85,15 @@ include_once 'header.php';
                         <p class="mb-1">
                             Your highest bid:
                             <strong>£<?php echo number_format(
-                                (float)$auction['myHighestBid'], 2
-                            ); ?></strong>
+            (float) $auction['myHighestBid'], 2
+        ); ?></strong>
                         </p>
 
                         <p class="mb-1">
                             Current highest bid:
                             <strong>£<?php echo number_format(
-                                (float)$auction['highestBid'], 2
-                            ); ?></strong>
+            (float) $auction['highestBid'], 2
+        ); ?></strong>
                         </p>
 
                         <p class="text-muted">
@@ -103,7 +103,7 @@ include_once 'header.php';
                     </div>
 
                     <a class="btn btn-outline-primary btn-sm"
-                       href="listing.php?item_id=<?php echo (int)$auction['auctionId']; ?>">
+                       href="listing.php?item_id=<?php echo (int) $auction['auctionId']; ?>">
                         View auction
                     </a>
 

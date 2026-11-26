@@ -16,9 +16,6 @@ require_once __DIR__ . '/db_connection.php';
 $user = current_user();
 $sellerId = $user['userId'];
 
-
-
-
 // Only process form submissions
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit('Invalid request.');
@@ -32,7 +29,6 @@ $itemCondition = $_POST['itemCondition'] ?? '';
 $startingPrice = $_POST['auctionStartPrice'] ?? '';
 $reservePrice = $_POST['auctionReservePrice'] ?? '';
 $endDate = $_POST['auctionEndDate'] ?? '';
-
 
 // Check that all required fields have been provided
 if (
@@ -70,45 +66,43 @@ if (!in_array($itemCondition, $validConditions, true)) {
     exit('Error: Invalid item condition.');
 }
 
-
- // Validate starting price
-if (!is_numeric($startingPrice) || $startingPrice < 0 ||
-    !preg_match('/^\d+(\.\d{1,2})?$/', (string) $startingPrice) ||
-    $startingPrice > 99999999.99) {
+// Validate starting price
+if (!is_numeric($startingPrice) ||
+        $startingPrice < 0 ||
+        !preg_match('/^\d+(\.\d{1,2})?$/', (string) $startingPrice) ||
+        $startingPrice > 99999999.99) {
     exit('Error: Invalid starting price.');
 }
 
 // Validate optional reserve price
 if ($reservePrice === '') {
     $reservePrice = null;
-} elseif (!is_numeric($reservePrice) || $reservePrice < 0 ||
-          !preg_match('/^\d+(\.\d{1,2})?$/', (string) $reservePrice) ||
-          $reservePrice > 99999999.99) {
+} elseif (!is_numeric($reservePrice) ||
+        $reservePrice < 0 ||
+        !preg_match('/^\d+(\.\d{1,2})?$/', (string) $reservePrice) ||
+        $reservePrice > 99999999.99) {
     exit('Error: Invalid reserve price.');
 }
-
-
 
 // Validate the end date
 $date = DateTimeImmutable::createFromFormat('!Y-m-d\TH:i', $endDate);
 
-if (!$date || $date->format('Y-m-d\TH:i') !== $endDate ||
-    $date <= new DateTimeImmutable()) {
+if (!$date ||
+        $date->format('Y-m-d\TH:i') !== $endDate ||
+        $date <= new DateTimeImmutable()) {
     exit('Error: End date must be a valid future date.');
 }
 
 // Convert date into MariaDB DATETIME format
 $endDate = $date->format('Y-m-d H:i:s');
 
-
-
 try {
-    $sql = "INSERT INTO Auction
+    $sql = 'INSERT INTO Auction
             (title, itemDescription, category, itemCondition,
              startingPrice, reservePrice, endDate, sellerId)
             VALUES
             (:title, :description, :category, :itemCondition,
-             :startingPrice, :reservePrice, :endDate, :sellerId)";
+             :startingPrice, :reservePrice, :endDate, :sellerId)';
 
     $stmt = $pdo->prepare($sql);
 
@@ -131,8 +125,6 @@ try {
                 View your new listing.
             </a>
           </div>';
-
-
 } catch (PDOException $e) {
     error_log($e->getMessage());
     echo '<div class="alert alert-danger">
