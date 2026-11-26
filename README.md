@@ -124,8 +124,8 @@ rather than the form. It fires only when two registrations race past the
 ## Recommendations
 
 `recommendations.php` shows a buyer open auctions they might want to bid on, in
-two sections. It takes no input: everything is derived from the signed-in
-user's own bid history.
+two ranked sections. It takes no input: everything is derived from the
+signed-in user's own bid history.
 
 Three queries run. The first is an `EXISTS` probe that answers a single
 question — has this user ever bid? The other two build the sections, and share
@@ -134,30 +134,42 @@ their opening CTEs: `my_bids`, the auctions the user has bid on;
 `my_bids`; and `bid_stats`, the highest bid and the bid count per auction.
 
 **More in categories you've bid on** returns open auctions whose category
-appears in `my_categories`.
+appears in `my_categories`, soonest to end first.
 
 **Buyers with similar interests are bidding on** is the collaborative step, and
-the one E6 asks for. A fourth CTE, `my_peers`, collects every *other* buyer who
-has bid in one of the user's categories; the main query then returns the open
-auctions those peers are currently bidding on, in any category. `Bid` is what
+the one E6 asks for. `my_peers` collects every *other* buyer who has bid in one
+of the user's categories, and `peer_stats` counts the distinct peers bidding on
+each auction. The main query returns the open auctions those peers are
+currently bidding on, in any category, ordered by that count. `Bid` is what
 carries the peers back to auctions, since a buyer id lives there and not on
 `Auction`.
 
-`bid_stats` is attached with a `LEFT JOIN` so auctions that have no bids yet
-survive the join, and `COALESCE` replaces the `NULL`s it leaves with the
-starting price and a count of zero — a listing with no bids still has to show a
-price.
+The two aggregate CTEs are joined differently, on purpose. `bid_stats` is a
+`LEFT JOIN`, because every auction needs a price whether or not anyone has bid
+on it, and `COALESCE` replaces the `NULL`s it leaves with the starting price
+and a count of zero. `peer_stats` is an inner `JOIN`, because an auction no
+peer has bid on has no row there and should drop out — that join is what does
+the filtering.
 
-Both section queries exclude auctions that have ended or lost their seller,
-auctions the user is selling themselves (a dual-role account reaches both sides
-of the site), and auctions the user has already bid on. `my_peers` excludes the
-user as well, or they would come back as their own nearest neighbour.
+Both queries take `LIMIT 10` and end their `ORDER BY` with `auctionId`, so ties
+resolve the same way on every page load instead of arbitrarily.
+
+Both exclude auctions that have ended or lost their seller, auctions the user
+is selling themselves (a dual-role account reaches both sides of the site), and
+auctions the user has already bid on. `my_peers` excludes the user as well, or
+they would come back as their own nearest neighbour.
 
 Wherever every open auction has at least one bid — which is true of the seed
 data — the peer set contains the whole category set, so the two sections are
-deduplicated in PHP and the category section keeps anything they share. That
-section is not redundant, though: an auction nobody has bid on yet cannot have
-a peer bidding on it, so a brand-new listing can only ever appear there.
+deduplicated in PHP and the category section keeps anything they share. The
+limit is applied before that, so the peer section can come out at nine. The
+category section is not redundant, though: an auction nobody has bid on yet
+cannot have a peer bidding on it, so a brand-new listing can only ever appear
+there.
+
+`print_listings()` in `utilities.php` renders either section. A row carrying a
+`peerCount` gets a second badge beside the category one — "2 similar buyers" —
+which is what explains a Fashion jacket sitting on a photographer's page.
 
 An empty result is three situations, not one. A user who has never bid is told
 to go and bid. A user with nothing in either section is told there is nothing
