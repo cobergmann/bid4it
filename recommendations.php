@@ -35,7 +35,12 @@ if ($has_bids) {
             COALESCE(bs.highestBid, Auction.startingPrice) AS currentPrice,
             COALESCE(bs.numBids, 0) AS numBids,
             Auction.endDate,
-            Auction.category
+            Auction.category,
+            (SELECT ai.imagePath
+            FROM AuctionImage ai
+            WHERE ai.auctionId = Auction.auctionId
+            ORDER BY ai.displayOrder
+            LIMIT 1) AS thumbPath -- pick the highest-ordered image (in case order 1 has been deleted)
         FROM Auction
         LEFT JOIN bid_stats AS bs ON bs.auctionId = Auction.auctionId
         WHERE
@@ -78,7 +83,12 @@ if ($has_bids) {
             COALESCE(bs.numBids, 0) AS numBids,
             Auction.endDate,
             Auction.category,
-            ps.peerCount
+            ps.peerCount,
+            (SELECT ai.imagePath
+            FROM AuctionImage ai
+            WHERE ai.auctionId = Auction.auctionId
+            ORDER BY ai.displayOrder
+            LIMIT 1) AS thumbPath -- pick the highest-ordered image (in case order 1 has been deleted)
         FROM Auction
         LEFT JOIN bid_stats AS bs ON bs.auctionId = Auction.auctionId
         JOIN peer_stats AS ps ON ps.auctionId = Auction.auctionId -- count the number of peers on an auction to rank (drops 0s)
