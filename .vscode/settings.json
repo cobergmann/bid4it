@@ -1,0 +1,9 @@
+{
+  "[php]": {
+    "editor.defaultFormatter": "lkrms.pretty-php",
+    "editor.formatOnSave": true
+  },
+  "files.eol": "\n",
+  "files.insertFinalNewline": true,
+  "files.trimTrailingWhitespace": true
+}
