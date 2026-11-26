@@ -67,6 +67,8 @@ $amount = sprintf(
 );
 
 // 3. Start a transaction
+$notificationId = null;
+
 try {
     $pdo->beginTransaction();
 
@@ -119,6 +121,7 @@ try {
         reject_bid("This auction has already ended.", $auctionId);
     }
 
+
     // 6. Check the starting price
     if ($bidPence < amount_in_pence($auction['startingPrice'])) {
         $pdo->rollBack();
@@ -129,15 +132,21 @@ try {
         );
     }
 
-    // 7. Find the current highest bid
+    // 7. Find the current highest bid and buyer
     $stmt = $pdo->prepare(
-        "SELECT MAX(amount)
+        "SELECT amount, buyerId
          FROM Bid
-         WHERE auctionId = ?"
+         WHERE auctionId = ?
+         ORDER BY amount DESC, bidId DESC
+         LIMIT 1"
     );
 
     $stmt->execute([$auctionId]);
-    $highestBid = $stmt->fetchColumn();
+    $previousBid = $stmt->fetch(PDO::FETCH_ASSOC);
+
+    $highestBid = $previousBid['amount'] ?? null;
+    $previousBuyerId = $previousBid['buyerId'] ?? null;
+
 
     if (
         $highestBid !== null &&
@@ -151,6 +160,7 @@ try {
         );
     }
 
+
     // 8. Insert the valid bid
     $stmt = $pdo->prepare(
         "INSERT INTO Bid (createdAt, amount, buyerId, auctionId)
@@ -163,7 +173,39 @@ try {
         $auctionId
     ]);
 
-    // 9. Save all changes
+
+    // 9. Notify the previous highest bidder
+    if (
+        $previousBuyerId !== null &&
+        (int)$previousBuyerId !== (int)$_SESSION['userId']
+    ) {
+        $newBidId = $pdo->lastInsertId();
+
+        $title = "You've been outbid!";
+        $message = "Someone placed a higher bid of £" .
+            number_format((float)$amount, 2) .
+            " on auction #" . $auctionId . ".";
+
+        $stmt = $pdo->prepare(
+            "INSERT INTO Notification
+             (notificationType, notificationTitle,
+              notificationMessage, userId, bidId)
+             VALUES ('outbid', ?, ?, ?, ?)"
+        );
+
+        $stmt->execute([
+            $title,
+            $message,
+            $previousBuyerId,
+            $newBidId
+        ]);
+
+
+        $notificationId = (int)$pdo->lastInsertId();
+    }
+
+
+    // Save all changes
     $pdo->commit();
 
 } catch (PDOException $e) {
@@ -189,7 +231,22 @@ try {
     );
 }
 
-// 10. Show success and return to the auction
+
+    // Send the outbid email after the bid has been saved
+    if ($notificationId !== null) {
+        try {
+            require_once __DIR__ . '/send_notification_email.php';
+
+            send_notification_email($pdo, $notificationId);
+
+        } catch (Throwable $e) {
+            // Email errors should not cancel a successful bid
+            error_log("Outbid email failed: " . $e->getMessage());
+        }
+    }
+
+
+// Show success and return to the auction
 unset($_SESSION['bid_error'], $_SESSION['bid_old_amount']);
 
 $_SESSION['flash'] = "Your bid of £" .
