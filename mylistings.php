@@ -15,10 +15,48 @@ include_once 'header.php';
 // Get the logged in seller's userid
 $sellerId = $_SESSION['userId'];
 
+// Function to set status badge on seller's auctions
+function seller_status_badge($row)
+{
+    $num_bids = (int) $row['numBids'];
+    $has_reserve = $row['reservePrice'] !== null;
+    // With bids, currentPrice is the highest bid
+    $reserve_met = !$has_reserve || (float) $row['currentPrice'] >= (float) $row['reservePrice'];
+
+    if ((bool) $row['isActive']) {
+        if ($num_bids === 0) {
+            $text = 'No bids yet';
+            $colour = 'badge-dark';
+        } elseif (!$reserve_met) {
+            $text = 'Reserve not met';
+            $colour = 'badge-warning';
+        } elseif ($has_reserve) {
+            $text = 'Reserve met';
+            $colour = 'badge-success';
+        } else {
+            $text = 'No reserve';
+            $colour = 'badge-info';
+        }
+    } else {
+        if ($num_bids === 0) {
+            $text = 'Not sold: no bids';
+            $colour = 'badge-dark';
+        } elseif (!$reserve_met) {
+            $text = 'Not sold: reserve not met';
+            $colour = 'badge-danger';
+        } else {
+            $text = 'Sold';
+            $colour = 'badge-success';
+        }
+    }
+
+    return ' <span class="badge ' . $colour . ' align-middle">' . h($text) . '</span>';
+}
+
 // Query to find this seller's auctions and whether they are active
 // Same pattern as browse.php
 $stmt = $pdo->prepare(
-    'SELECT a.auctionId, a.title, a.itemDescription, a.category, a.endDate,
+    'SELECT a.auctionId, a.title, a.itemDescription, a.category, a.endDate, a.reservePrice,
         COALESCE(bs.highestBid, a.startingPrice) AS currentPrice,
         COALESCE(bs.numBids, 0) AS numBids,
         (SELECT ai.imagePath
@@ -39,10 +77,12 @@ $stmt = $pdo->prepare(
 $stmt->execute([$sellerId]);
 $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-// Sort returned auctions into active and ended
+// Sort returned auctions into active and ended and assign status
 $active = [];
 $ended = [];
 foreach ($rows as $row) {
+    $row['statusBadge'] = seller_status_badge($row);
+
     if ((bool) $row['isActive']) {
         $active[] = $row;
     } else {
