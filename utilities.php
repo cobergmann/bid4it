@@ -80,6 +80,20 @@ function thumbnail_html($thumb_path, $attributes, $alt = '')
     return '<img src="' . h($image_src) . '" alt="' . h($alt) . '" ' . $attributes . '>';
 }
 
+// closing_soon_badge:
+// Returns a red "Closing soon" badge if the auction ends within the next
+// 24 hours, or an empty string otherwise (including auctions that have ended).
+function closing_soon_badge($end_time)
+{
+    $now = new DateTime();
+    $cutoff = new DateTime('+24 hours');
+
+    if ($end_time > $now && $end_time <= $cutoff) {
+        return ' <span class="badge badge-danger align-middle">Closing soon</span>';
+    }
+    return '';
+}
+
 // print_listing_li:
 // This function prints an HTML <li> element containing an auction listing
 // (used by the "list" view). $category, $peer_bids and $thumb_path are optional.
@@ -89,6 +103,7 @@ function print_listing_li($item_id, $title, $desc, $price, $num_bids, $end_time,
         listing_summary($desc, $num_bids, $end_time, 250);
 
     $category_badge = ' <span class="badge badge-secondary align-middle">' . h($category) . '</span>';
+    $closing_badge = closing_soon_badge($end_time);
     $peer_badge = '';
     if ($peer_bids !== null) {
         $peer_badge = ' <span class="badge badge-info align-middle">'
@@ -104,7 +119,7 @@ function print_listing_li($item_id, $title, $desc, $price, $num_bids, $end_time,
     echo ('
     <li class="list-group-item d-flex justify-content-between">
     <div>' . $thumbnail . '</div>
-    <div class="p-2 mr-5 flex-grow-1"><h5><a href="listing.php?item_id=' . (int) $item_id . '">' . h($title) . '</a>' . $category_badge . $peer_badge . $status_badge . '</h5>' . h($desc_shortened) . '</div>
+    <div class="p-2 mr-5 flex-grow-1"><h5><a href="listing.php?item_id=' . (int) $item_id . '">' . h($title) . '</a>' . $category_badge . $closing_badge . $peer_badge . $status_badge . '</h5>' . h($desc_shortened) . '</div>
     <div class="text-center text-nowrap"><span style="font-size: 1.5em">£' . number_format($price, 2) . '</span><br/>' . $bids_text . '<br/>' . $time_remaining . '</div>
   </li>');
 }
@@ -120,11 +135,13 @@ function print_listing_card($item_id, $title, $desc, $price, $num_bids, $end_tim
     $thumbnail = thumbnail_html($thumb_path,
         'class="card-img-top" style="height: 180px; object-fit: cover"');
 
+    $closing_badge = closing_soon_badge($end_time);
+
     echo ('
     <div class="col-sm-6 col-lg-4 mb-4">
       <div class="card h-100">' . $thumbnail . '
         <div class="card-body">
-          <span class="badge badge-secondary mb-2">' . h($category) . '</span>
+          <span class="badge badge-secondary mb-2">' . h($category) . '</span>' . $closing_badge . '
           <h5 class="card-title"><a href="listing.php?item_id=' . (int) $item_id . '">' . h($title) . '</a></h5>
           <p class="card-text">' . h($desc_shortened) . '</p>
         </div>

@@ -96,7 +96,7 @@ $watching = false;
 
 <div class="row"> <!-- Row #1 with auction title + watch button -->
   <div class="col-sm-8"> <!-- Left col -->
-    <h2 class="my-3"><?php echo h($title); ?></h2>
+    <h2 class="my-3"><?php echo h($title); ?><?php echo closing_soon_badge($end_time); ?></h2>
   </div>
   <div class="col-sm-4 align-self-center"> <!-- Right col -->
 <?php
