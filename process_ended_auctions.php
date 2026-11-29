@@ -62,22 +62,59 @@ function process_ended_auction(PDO $pdo, int $auctionId)
         $stmt->execute([$auctionId]);
         $winningBid = $stmt->fetch(PDO::FETCH_ASSOC);
 
+
+        // 3. Handle auctions with no bids
+        $auctionTitle = $auction['title'];
+
         if (!$winningBid) {
-            $pdo->rollBack();
-            echo "Auction $auctionId ended without bids.\n";
-            return;
+            $notifications = [
+                [
+                    'unsold',
+                    (int) $auction['sellerId'],
+                    'Your auction ended without bids',
+                    "Your auction \"$auctionTitle\" ended without any bids. The item was not sold."
+                ]
+            ];
         }
 
-        // 3. Check whether reserve price was met
-        if (
+
+        // 3. Handle unsuccessful auctions
+        $auctionTitle = $auction['title'];
+
+        if (!$winningBid) {
+            // No bids: notify the seller
+            $notifications = [
+                [
+                    'unsold',
+                    (int) $auction['sellerId'],
+                    'Your auction ended without bids',
+                    "Your auction \"$auctionTitle\" ended without any bids. The item was not sold."
+                ]
+            ];
+
+        } elseif (
             $auction['reservePrice'] !== null &&
             price_in_pence($winningBid['amount']) <
                 price_in_pence($auction['reservePrice'])
         ) {
-            $pdo->rollBack();
-            echo "Auction $auctionId did not meet the reserve price.\n";
-            return;
-        }
+            // Reserve not met: notify seller and highest bidder
+            $price = number_format((float) $winningBid['amount'], 2);
+
+            $notifications = [
+                [
+                    'unsold',
+                    (int) $auction['sellerId'],
+                    'Your auction did not sell',
+                    "Your auction \"$auctionTitle\" ended with a highest bid of £$price, below your reserve price."
+                ],
+                [
+                    'unsold',
+                    (int) $winningBid['buyerId'],
+                    'Auction ended without a sale',
+                    "Your bid of £$price on \"$auctionTitle\" did not meet the reserve price. The item was not sold."
+                ]
+            ];
+        } else {
 
         // 4. Prepare emails for buyer and seller
         $price = number_format((float) $winningBid['amount'], 2);
@@ -97,6 +134,8 @@ function process_ended_auction(PDO $pdo, int $auctionId)
                 "Congratulations! You won \"$auctionTitle\" for £$price."
             ]
         ];
+
+    }
 
         // 5. Create notifications only if not already present
         foreach ($notifications as $notification) {

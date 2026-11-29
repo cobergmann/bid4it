@@ -101,7 +101,7 @@ CREATE TABLE
 CREATE TABLE
     Notification (
         notificationId INT NOT NULL AUTO_INCREMENT,
-        notificationType ENUM ('sold', 'bought', 'outbid') NOT NULL,
+        notificationType ENUM ('sold', 'bought', 'outbid', 'bid_update', 'unsold') NOT NULL,
         notificationTitle VARCHAR(80) NOT NULL, -- a title should be no longer than 80 chars
         notificationMessage TEXT NOT NULL,
         createdAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,

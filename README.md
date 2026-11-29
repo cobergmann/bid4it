@@ -201,6 +201,21 @@ PHP_BIN=/Applications/XAMPP/xamppfiles/bin/php \
 
 **Important:** Keep this terminal running. The worker does not start automatically with the website.
 
+### Unsuccessful auction notifications
+
+The auction-end processor also handles auctions that do not sell:
+
+- **No bids:** The seller receives an email explaining that the auction ended without bids.
+- **Reserve not met:** The seller and highest bidder receive emails explaining that the reserve price was not reached.
+- Notifications use the `unsold` type in the `Notification` table.
+- Existing notifications are checked to prevent duplicate emails.
+
+To process an ended auction manually:
+
+`php process_ended_auctions.php AUCTION_ID`
+
+Emails can be tested locally using Mailpit at http://localhost:8025.
+
 ### Testing emails with Mailpit
 
 We use **Mailpit**, a local test inbox, instead of Gmail for now. Emails can be tested without sending messages to real addresses.
