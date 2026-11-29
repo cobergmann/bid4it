@@ -32,10 +32,7 @@ if ($seller_id <= 0) {
     exit();
 }
 
-// TODO 1: look the seller up by $seller_id.
-//         Needs: username. Must only match users where isSeller is true,
-//         so /reviews.php?seller_id=<a buyer> does not render a blank page.
-//         Leave $seller as false when there is no such seller.
+// Safeguard: check whether the seller exists
 $query = <<<SQL
     SELECT u.username
     FROM User u
@@ -53,10 +50,7 @@ if ($seller === false) {
     exit();
 }
 
-// TODO 2: the overview figures for this seller.
-//         Needs: numReviews (COUNT) and avgScore (AVG), over every review on
-//         every auction this seller listed. A seller with no reviews must
-//         still produce a row: numReviews 0, avgScore NULL.
+// Summarise the seller's overviews
 $query = <<<SQL
     SELECT
         COUNT(r.score) AS numReviews,
@@ -69,10 +63,7 @@ $stmt = $pdo->prepare($query);
 $stmt->execute([$seller_id]);
 $summary = $stmt->fetch(PDO::FETCH_ASSOC);
 
-// TODO 3: the reviews themselves, newest first.
-//         Needs per row: score, comment, createdAt, auctionId, title,
-//         category, and the review author's username.
-//         Review joins Auction (for the item) and User (for the author).
+// List all reviews, sorted by date desc
 $query = <<<SQL
     SELECT r.score, r.comment, r.createdAt, a.auctionId, a.title, a.category, u.username AS authorName
     FROM Review r
