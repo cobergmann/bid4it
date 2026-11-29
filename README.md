@@ -248,6 +248,24 @@ To test automatic notifications, keep the worker running and let an active test 
 
 **Note:** Mailpit captures emails locally. Real Gmail delivery can be configured later.
 
+
+### Watchlist notifications
+
+Buyers can add or remove auctions from their watchlist.
+
+When a new bid is placed:
+- Buyers watching the auction receive a `bid_update` email.
+- The previous highest bidder receives an `outbid` email instead.
+- The buyer placing the new bid does not receive an email.
+- Duplicate emails are avoided when a watcher is also outbid.
+
+Notifications are stored in the `Notification` table and emails are sent using PHPMailer.
+
+For local testing, emails can be viewed in Mailpit at http://localhost:8025.
+
+The database schema includes `bid_update` as a notification type. After updating the schema, run `make db-reset` to rebuild the local database (this deletes existing local test data).
+
+
 ---
 
 ## Recommendations

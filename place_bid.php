@@ -69,7 +69,7 @@ $amount = sprintf(
 );
 
 // 3. Start a transaction
-$notificationId = null;
+$notificationIds = [];
 
 try {
     $pdo->beginTransaction();
@@ -172,12 +172,13 @@ try {
         $auctionId
     ]);
 
+    $newBidId = (int) $pdo->lastInsertId();
+
     // 9. Notify the previous highest bidder
     if (
         $previousBuyerId !== null &&
         (int) $previousBuyerId !== (int) $_SESSION['userId']
     ) {
-        $newBidId = $pdo->lastInsertId();
 
         $title = "You've been outbid!";
         $message = 'Someone placed a higher bid of £'
@@ -198,8 +199,50 @@ try {
             $newBidId
         ]);
 
-        $notificationId = (int) $pdo->lastInsertId();
+        $notificationIds[] = (int) $pdo->lastInsertId();
     }
+
+    // 10. Notify buyers watching this auction
+    $stmt = $pdo->prepare(
+        'SELECT userId FROM AuctionWatchlist
+         WHERE auctionId = ? AND userId <> ?'
+    );
+
+    $stmt->execute([$auctionId, $_SESSION['userId']]);
+    $watchers = $stmt->fetchAll(PDO::FETCH_COLUMN);
+
+    foreach ($watchers as $watcherId) {
+
+        // Avoid duplicate emails for someone already outbid
+        if (
+            $previousBuyerId !== null &&
+            (int) $watcherId === (int) $previousBuyerId
+        ) {
+            continue;
+        }
+
+        $title = 'New bid on an auction you are watching';
+        $message = 'Someone placed a bid of £'
+            . number_format((float) $amount, 2)
+            . ' on auction #' . $auctionId . '.';
+
+        $stmt = $pdo->prepare(
+            "INSERT INTO Notification
+             (notificationType, notificationTitle,
+              notificationMessage, userId, bidId)
+             VALUES ('bid_update', ?, ?, ?, ?)"
+        );
+
+        $stmt->execute([
+            $title,
+            $message,
+            $watcherId,
+            $newBidId
+        ]);
+
+        $notificationIds[] = (int) $pdo->lastInsertId();
+    }
+
 
     // Save all changes
     $pdo->commit();
@@ -225,15 +268,15 @@ try {
     );
 }
 
-// Send the outbid email after the bid has been saved
-if ($notificationId !== null) {
+// Send all notification emails after the bid is saved
+foreach ($notificationIds as $notificationId) {
     try {
         require_once __DIR__ . '/send_notification_email.php';
 
         send_notification_email($pdo, $notificationId);
     } catch (Throwable $e) {
         // Email errors should not cancel a successful bid
-        error_log('Outbid email failed: ' . $e->getMessage());
+        error_log('Notification email failed: ' . $e->getMessage());
     }
 }
 
