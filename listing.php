@@ -7,11 +7,11 @@
 $item_id = (int) ($_GET['item_id'] ?? 0);
 
 // TODO: Use item_id to make a query to the database.
-// Fetch the auction and info, seller username, current price, number of bids, and end time
+// Fetch the auction and info, seller id and username, current price, number of bids, and end time
 // Main SQL query to get listing info:
 
 $sql = 'SELECT a.auctionId, a.title, a.itemDescription, a.category,
-                 a.itemCondition, a.startingPrice, a.reservePrice, a.endDate,
+                 a.itemCondition, a.startingPrice, a.reservePrice, a.endDate, a.sellerId,
                  u.username AS sellerName,
                  COALESCE(bs.highestBid, a.startingPrice) AS currentPrice,
                  COALESCE(bs.numBids, 0)                  AS numBids
@@ -83,6 +83,42 @@ if ($now < $end_time) {
     $time_to_end = date_diff($now, $end_time);
     $time_remaining = ' (in ' . display_time_remaining($time_to_end) . ')';
 }
+
+// Get comments for selected auction, oldest first.
+// Whether the author is the auction's seller is worked out here (bySeller)
+$stmt = $pdo->prepare('SELECT c.commentId, c.body, c.createdAt, c.parentCommentId,
+                              u.username AS authorName,
+                              (c.authorId = a.sellerId) AS bySeller
+                       FROM AuctionComment c
+                       JOIN User u ON u.userId = c.authorId
+                       JOIN Auction a ON a.auctionId = c.auctionId
+                       WHERE c.auctionId = ?
+                       ORDER BY c.createdAt ASC, c.commentId ASC');
+$stmt->execute([$item_id]);
+$comments = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+// Split comments into questions and replies and group replies under the question's id
+$questions = [];
+$replies = [];
+foreach ($comments as $comment) {
+    if ($comment['parentCommentId'] === null) {
+        $questions[] = $comment;
+    } else {
+        $replies[$comment['parentCommentId']][] = $comment;
+    }
+}
+
+// Set action privileges based on current user role relative to auction
+$user = current_user();
+$is_owner = $user !== null &&
+    $auction['sellerId'] !== null &&
+    (int) $auction['sellerId'] === (int) $user['userId'];
+$can_ask = $now < $end_time && is_buyer() && !$is_owner;
+$can_reply = $now < $end_time && $is_owner;
+
+// Retrieve and clear errors from post_comment.php (same format as in bid_error)
+$comment_error = $_SESSION['comment_error'] ?? null;
+unset($_SESSION['comment_error']);
 
 // TODO: If the user has a session, use it to make a query to the database
 //       to determine if the user is already watching this item.
@@ -200,6 +236,68 @@ echo thumbnail_html(
       </small>
 
     </div> <!-- End of live bidding history -->
+
+    <!-- Questions and answers -->
+    <div id="comments" class="mt-4 mb-5">
+      <h4>Comments</h4>
+
+      <?php if ($comment_error): ?>
+        <div class="alert alert-danger" role="alert"><?php echo h($comment_error); ?></div>
+      <?php endif; ?>
+
+      <?php if (count($questions) === 0): ?>
+        <p class="text-muted">No comments yet.</p>
+      <?php endif; ?>
+
+      <?php foreach ($questions as $question): ?>
+        <div class="card mb-3">
+          <div class="card-body">
+            <p class="mb-1">
+              <strong><?php echo h($question['authorName']); ?></strong>
+              <small class="text-muted"><?php echo date_format(new DateTime($question['createdAt']), 'j M H:i'); ?></small>
+            </p>
+            <p class="mb-2"><?php echo nl2br(h($question['body'])); ?></p>
+
+            <?php foreach ($replies[$question['commentId']] ?? [] as $reply): ?>
+              <div class="border-left pl-3 ml-2 mb-2">
+                <p class="mb-1">
+                  <strong><?php echo h($reply['authorName']); ?></strong>
+                  <?php if ($reply['bySeller']): ?>
+                    <span class="badge badge-primary">Seller</span>
+                  <?php endif; ?>
+                  <small class="text-muted"><?php echo date_format(new DateTime($reply['createdAt']), 'j M H:i'); ?></small>
+                </p>
+                <p class="mb-0"><?php echo nl2br(h($reply['body'])); ?></p>
+              </div>
+            <?php endforeach; ?>
+
+            <?php if ($can_reply): ?>
+              <form method="POST" action="post_comment.php" class="mt-2">
+                <input type="hidden" name="auctionId" value="<?php echo (int) $item_id; ?>">
+                <input type="hidden" name="parentCommentId" value="<?php echo (int) $question['commentId']; ?>">
+                <textarea name="body" class="form-control form-control-sm" rows="2"
+                          maxlength="1000" placeholder="Write a reply" required></textarea>
+                <button type="submit" class="btn btn-outline-primary btn-sm mt-1">Reply</button>
+              </form>
+            <?php endif; ?>
+          </div>
+        </div>
+      <?php endforeach; ?>
+
+      <?php if ($can_ask): ?>
+        <form method="POST" action="post_comment.php">
+          <input type="hidden" name="auctionId" value="<?php echo (int) $item_id; ?>">
+          <label for="question_body">Ask the seller a question about this item</label>
+          <textarea id="question_body" name="body" class="form-control" rows="3"
+                    maxlength="1000" required></textarea>
+          <button type="submit" class="btn btn-primary mt-2">Post</button>
+        </form>
+      <?php elseif ($now >= $end_time): ?>
+        <p class="text-muted">This auction has ended, so comments are closed.</p>
+      <?php elseif (!is_logged_in()): ?>
+        <p class="text-muted">Log in as a buyer to ask the seller a question.</p>
+      <?php endif; ?>
+    </div> <!-- End of questions and answers -->
 
   </div> <!-- End of left col with item info -->
 
