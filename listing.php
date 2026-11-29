@@ -47,6 +47,7 @@ if ($auction === false) {
 }
 
 // Now auction data is available to use in the page
+$seller_id = $auction['sellerId'];
 $title = $auction['title'];
 $description = $auction['itemDescription'];
 $current_price = (float) $auction['currentPrice'];
@@ -56,6 +57,8 @@ $winner_id = $auction['winnerId'];
 $auction_status = $auction['auctionStatus'];
 $review_score = $auction['score'];
 $review_comment = $auction['comment'];
+// Obtain the seller's rating overview
+list($num_reviews, $avg_score) = get_review_summary($pdo, $seller_id);
 
 // Get the bid history for selected auction, with highest bids first
 $stmt = $pdo->prepare('SELECT b.amount, b.createdAt, u.username AS bidderName
@@ -179,13 +182,29 @@ echo thumbnail_html(
     <ul class="list-unstyled mt-3">
       <li><strong>Category:</strong> <?php echo h($auction['category']); ?></li>
       <li><strong>Condition:</strong> <?php echo h(ucfirst($auction['itemCondition'])); ?></li>
-      <li><strong>Seller:</strong> <?php
-if ($auction['sellerName']) {
-    echo '<a href="reviews.php?seller_id=' . (int) $auction['sellerId'] . '">' . h($auction['sellerName']) . '</a>';
-} else {
-    echo 'Account deleted';
-}
-?></li>
+      <li>
+        <strong>Seller:</strong>
+        <?php if ($auction['sellerName']): ?>
+          <a href="reviews.php?seller_id=<?php echo (int) $seller_id; ?>">
+            <?php echo h($auction['sellerName']); ?>
+          </a>
+          <?php if ($num_reviews > 0): ?>
+            <span class="badge badge-<?php echo $avg_score >= 4
+            ? 'success'
+            : ($avg_score >= 3 ? 'warning' : 'danger'); ?> align-middle">
+              <?php echo number_format((float) $avg_score, 1); ?>/5
+            </span>
+            <small class="text-muted">
+              from <?php echo $num_reviews; ?>
+              review<?php echo $num_reviews === 1 ? '' : 's'; ?>
+            </small>
+          <?php else: ?>
+            <small class="text-muted">No reviews yet</small>
+          <?php endif; ?>
+        <?php else: ?>
+          Account deleted
+        <?php endif; ?>
+      </li>
       <li><strong>Starting price:</strong> £<?php echo number_format($auction['startingPrice'], 2); ?></li>
     </ul>
 
