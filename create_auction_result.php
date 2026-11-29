@@ -1,3 +1,4 @@
+
 <?php
 require_once __DIR__ . '/auth.php';
 require_seller();
@@ -68,9 +69,9 @@ if (!in_array($itemCondition, $validConditions, true)) {
 
 // Validate starting price
 if (!is_numeric($startingPrice) ||
-        $startingPrice < 0 ||
-        !preg_match('/^\d+(\.\d{1,2})?$/', (string) $startingPrice) ||
-        $startingPrice > 99999999.99) {
+    $startingPrice < 0 ||
+    !preg_match('/^\d+(\.\d{1,2})?$/', (string) $startingPrice) ||
+    $startingPrice > 99999999.99) {
     exit('Error: Invalid starting price.');
 }
 
@@ -78,9 +79,9 @@ if (!is_numeric($startingPrice) ||
 if ($reservePrice === '') {
     $reservePrice = null;
 } elseif (!is_numeric($reservePrice) ||
-        $reservePrice < 0 ||
-        !preg_match('/^\d+(\.\d{1,2})?$/', (string) $reservePrice) ||
-        $reservePrice > 99999999.99) {
+    $reservePrice < 0 ||
+    !preg_match('/^\d+(\.\d{1,2})?$/', (string) $reservePrice) ||
+    $reservePrice > 99999999.99) {
     exit('Error: Invalid reserve price.');
 }
 
@@ -88,15 +89,62 @@ if ($reservePrice === '') {
 $date = DateTimeImmutable::createFromFormat('!Y-m-d\TH:i', $endDate);
 
 if (!$date ||
-        $date->format('Y-m-d\TH:i') !== $endDate ||
-        $date <= new DateTimeImmutable()) {
+    $date->format('Y-m-d\TH:i') !== $endDate ||
+    $date <= new DateTimeImmutable()) {
     exit('Error: End date must be a valid future date.');
 }
 
 // Convert date into MariaDB DATETIME format
 $endDate = $date->format('Y-m-d H:i:s');
 
+// Validate optional auction images
+$images = [];
+
+$allowedTypes = [
+    'image/jpeg' => 'jpeg',
+    'image/png' => 'png',
+    'image/webp' => 'webp'
+];
+
+if (isset($_FILES['auctionImages'])) {
+    $files = $_FILES['auctionImages'];
+
+    foreach ($files['error'] as $i => $error) {
+        if ($error === UPLOAD_ERR_NO_FILE) {
+            continue;
+        }
+
+        if ($error !== UPLOAD_ERR_OK) {
+            exit('Error: Image upload failed.');
+        }
+
+        if ($files['size'][$i] > 5 * 1024 * 1024) {
+            exit('Error: Images cannot exceed 5 MB.');
+        }
+
+        $tmpPath = $files['tmp_name'][$i];
+        $mimeType = mime_content_type($tmpPath);
+
+        if (!isset($allowedTypes[$mimeType]) ||
+            getimagesize($tmpPath) === false) {
+            exit('Error: Invalid image format.');
+        }
+
+        $images[] = [
+            'tmpPath' => $tmpPath,
+            'extension' => $allowedTypes[$mimeType]
+        ];
+    }
+}
+
+// Keep track of saved image files in case the transaction fails
+$savedImages = [];
+
 try {
+    // Start transaction
+    $pdo->beginTransaction();
+
+    // Insert the new auction into the database
     $sql = 'INSERT INTO Auction
             (title, itemDescription, category, itemCondition,
              startingPrice, reservePrice, endDate, sellerId)
@@ -117,7 +165,46 @@ try {
         'sellerId' => $sellerId
     ]);
 
+    // Retrieve the ID of the newly created auction
     $auctionId = $pdo->lastInsertId();
+
+    // Prepare the query to associate images with the auction
+    $imageSql = 'INSERT INTO AuctionImage
+                 (imagePath, displayOrder, uploadedAt, auctionId)
+                 VALUES (?, ?, NOW(), ?)';
+
+    $imageStmt = $pdo->prepare($imageSql);
+
+    // Save uploaded images and insert their database records
+    foreach ($images as $i => $image) {
+
+        // Generate a unique filename
+        $filename = $auctionId . '-' .
+                    bin2hex(random_bytes(8)) . '.' .
+                    $image['extension'];
+
+        // Use the existing auction images directory
+        $imagePath = 'images/auctions/' . $filename;
+        $destination = __DIR__ . '/' . $imagePath;
+
+        // Move the uploaded image into the directory
+        if (!move_uploaded_file($image['tmpPath'], $destination)) {
+            throw new RuntimeException('Unable to save image.');
+        }
+
+        // Record the saved file in case cleanup is needed
+        $savedImages[] = $destination;
+
+        // Associate the image with the new auction
+        $imageStmt->execute([
+            $imagePath,
+            $i + 1,
+            $auctionId
+        ]);
+    }
+
+    // Commit the auction and image records together
+    $pdo->commit();
 
     echo '<div class="text-center">
             Auction successfully created!
@@ -125,8 +212,23 @@ try {
                 View your new listing.
             </a>
           </div>';
-} catch (PDOException $e) {
+
+} catch (Throwable $e) {
+
+    // Roll back database changes if an error occurs
+    if ($pdo->inTransaction()) {
+        $pdo->rollBack();
+    }
+
+    // Remove any image files already saved
+    foreach ($savedImages as $path) {
+        if (is_file($path)) {
+            unlink($path);
+        }
+    }
+
     error_log($e->getMessage());
+
     echo '<div class="alert alert-danger">
             Unable to create auction. Please try again.
           </div>';
@@ -137,4 +239,3 @@ try {
 </div>
 
 <?php include_once ('footer.php') ?>
-
