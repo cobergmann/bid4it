@@ -91,6 +91,9 @@ if (is_seller()) {
 \t<li class=\"nav-item mx-1\">
       <a class=\"nav-link\" href=\"mylistings.php\">My Listings</a>
     </li>
+\t<li class=\"nav-item mx-1\">
+      <a class=\"nav-link\" href=\"reviews.php\">My Reviews</a>
+    </li>
 \t<li class=\"nav-item ml-3\">
       <a class=\"nav-link btn border-light\" href=\"create_auction.php\">+ Create auction</a>
     </li>");
