@@ -83,11 +83,11 @@ A guard must run **before** `include_once 'header.php'`, because that file
 prints the doctype and no redirect is possible once any output has been sent.
 Guarded pages therefore require `auth.php` themselves instead of picking it up
 from the header. `create_auction.php`, `create_auction_result.php` and
-`mylistings.php` take `require_seller()`; `mybids.php`, `recommendations.php`
-and `place_bid.php` take `require_buyer()`. The POST targets are guarded as
-well as the pages that link to them, since `create_auction_result.php` and
-`place_bid.php` can be reached by a hand-written form whatever the navigation
-shows.
+`mylistings.php` take `require_seller()`; `mybids.php`, `recommendations.php`,
+`place_bid.php` and `add_review.php` take `require_buyer()`. The POST targets
+are guarded as well as the pages that link to them, since
+`create_auction_result.php`, `place_bid.php` and `add_review.php` can be
+reached by a hand-written form whatever the navigation shows.
 
 `watchlist_funcs.php` is the one deliberate exception: it checks `is_buyer()`
 inline and echoes `failure` rather than calling `require_buyer()`. It is an
@@ -162,6 +162,32 @@ Database transactions help prevent conflicting bids.
 - Whether the auction has ended
 
 ---
+
+## Reviews
+
+A buyer who wins an auction can review the seller. One review per auction,
+enforced by `uq_review_auction`; the score is required and must be 1-5, the
+comment is optional and capped at 1000 characters.
+
+`add_review.php` is the POST target. It validates the score with `filter_var`,
+then writes with an `INSERT ... SELECT` against the `AuctionOutcome` view, so a
+row appears only if the poster really is the winning bidder of a sold auction —
+the check is in the statement rather than in a preceding `if`. A second review
+on the same auction raises error 1062, which is caught and shown as a message.
+Rejections travel back in `$_SESSION['review_error']`, which `listing.php`
+displays once.
+
+On an ended auction `listing.php` shows the review if one exists, the form if
+the viewer is the winner and has not reviewed yet, and otherwise a note that no
+review has been written.
+
+### The AuctionOutcome view
+
+`db/schema.sql` defines `AuctionOutcome`: one row per ended auction, carrying
+`winnerId`, `winningAmount` and `auctionStatus`, which is `sold`,
+`reserve_not_met` or `no_bids`. It is the single definition of how an auction
+concluded. `listing.php` reads it for the outcome line and `add_review.php` for
+eligibility, so the reserve rule is not restated in PHP.
 
 ## Email notifications
 
@@ -452,20 +478,24 @@ http://localhost:8081 once the containers are up. Sign in as `bid4it` with
 
 ## Seed data
 
-`db/seed.sql` populates 12 users, 20 auctions spread across all twelve categories,
-73 bids, 30 watchlist entries and 25 notifications. Every seed user has the
-password `password123`.
+`db/seed.sql` populates 13 users, 34 auctions spread across all twelve categories,
+107 bids, 33 watchlist entries, 25 notifications and 12 reviews. Every seed user
+has the password `password123`.
 
 All timestamps are relative to `NOW()`, so the data is demo-ready whenever it
 is loaded. The set deliberately includes:
 
 - sellers, buyers, and two users who are both
-- four ended auctions with a winner, plus one whose reserve was not met
+- fifteen ended auctions with a winner, one whose reserve was not met, and one
+  that drew no bids, so all three `AuctionOutcome` states are present
 - two auctions ending within the hour, for demonstrating a live bid
 - auctions with and without a reserve price, and every `itemCondition` value
 - at least one auction in every category, and items with several images
 - notifications in all three states: seen, delivered but unseen, and pending
 - bidders clustered by interest, so collaborative filtering has real overlaps
+- sellers with review averages from 2.00 to 5.00, one seller with a single
+  review, and one with no sales and therefore none
+- three sales deliberately left unreviewed, so their winners can write one
 
 Auctions 6 and 7 are the ones that end within the hour, so they will have
 closed if the data has been loaded for a while. Run `make db-reset` before
