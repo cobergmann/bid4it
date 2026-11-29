@@ -250,6 +250,21 @@ To test automatic notifications, keep the worker running and let an active test 
 
 ---
 
+### Notification Center
+
+Logged-in users can view their notifications by clicking the bell icon in the navigation bar.
+
+- The bell displays the number of unread notifications.
+- `notifications.php` shows the user's notification history, newest first.
+- Unread notifications are identified by `seenAt IS NULL`.
+- Users can mark individual notifications as read.
+- Marking a notification as read updates `seenAt` in the database and decreases the unread count.
+- Users can only view and update their own notifications.
+
+The Notification Center uses the existing `Notification` table and requires no schema changes.
+
+---
+
 ## Recommendations
 
 `recommendations.php` shows a buyer open auctions they might want to bid on, in

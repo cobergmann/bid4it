@@ -1,7 +1,22 @@
 <?php
-require_once __DIR__ . '/auth.php';  // get the session
-?>
+require_once __DIR__ . '/auth.php';
 
+// Count unread notifications for the logged-in user
+$unreadCount = 0;
+
+if (is_logged_in()) {
+    require_once __DIR__ . '/db_connection.php';
+
+    $stmt = $pdo->prepare(
+        'SELECT COUNT(*)
+         FROM Notification
+         WHERE userId = ? AND seenAt IS NULL'
+    );
+
+    $stmt->execute([$_SESSION['userId']]);
+    $unreadCount = (int) $stmt->fetchColumn();
+}
+?>
 
 <!doctype html>
 <html lang="en">
@@ -26,6 +41,21 @@ require_once __DIR__ . '/auth.php';  // get the session
 <nav class="navbar navbar-expand-lg navbar-light bg-light mx-2">
   <a class="navbar-brand" href="browse.php">bid4it</a>
   <ul class="navbar-nav ml-auto">
+
+    <?php if (is_logged_in()): ?>
+      <li class="nav-item">
+        <a class="nav-link" href="notifications.php" aria-label="Notifications">
+          <i class="fa fa-bell" aria-hidden="true"></i>
+
+          <?php if ($unreadCount > 0): ?>
+            <span class="badge badge-danger">
+              <?php echo $unreadCount; ?>
+            </span>
+          <?php endif; ?>
+        </a>
+      </li>
+    <?php endif; ?>
+
     <li class="nav-item">
 
 <?php
