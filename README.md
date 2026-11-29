@@ -181,6 +181,14 @@ On an ended auction `listing.php` shows the review if one exists, the form if
 the viewer is the winner and has not reviewed yet, and otherwise a note that no
 review has been written.
 
+`reviews.php` is the seller's review page. It takes `?seller_id=N`, which the
+seller's name on a listing links to, and falls back to the logged-in seller's
+own id so the **My Reviews** nav item needs no parameter. Three queries back
+it: the seller lookup, a `COUNT`/`AVG` overview, and the review list joined to
+`Auction` for the item and to `User` for the author, newest first. The lookup
+requires `isSeller`, and a seller with no reviews gets an empty state instead
+of an average over nothing.
+
 ### The AuctionOutcome view
 
 `db/schema.sql` defines `AuctionOutcome`: one row per ended auction, carrying
