@@ -10,13 +10,6 @@ if (PHP_SAPI !== 'cli') {
 require_once __DIR__ . '/db_connection.php';
 require_once __DIR__ . '/send_notification_email.php';
 
-// Convert prices to pence for accurate comparisons
-function price_in_pence($amount)
-{
-    $parts = explode('.', (string) $amount, 2);
-    return (int) $parts[0] * 100
-        + (int) str_pad($parts[1] ?? '0', 2, '0');
-}
 
 // Check one auction and create its end notifications
 function process_ended_auction(PDO $pdo, int $auctionId)
@@ -50,53 +43,74 @@ function process_ended_auction(PDO $pdo, int $auctionId)
             return;
         }
 
-        // 2. Find the winning bid
+        // 2. Auction outcome view
         $stmt = $pdo->prepare(
-            'SELECT bidId, buyerId, amount
-             FROM Bid
-             WHERE auctionId = ?
-             ORDER BY amount DESC, bidId DESC
-             LIMIT 1'
+            'SELECT auctionStatus, winnerId, winningAmount
+             FROM AuctionOutcome
+             WHERE auctionId = ?'
         );
 
         $stmt->execute([$auctionId]);
-        $winningBid = $stmt->fetch(PDO::FETCH_ASSOC);
+        $outcome = $stmt->fetch(PDO::FETCH_ASSOC);
 
-        if (!$winningBid) {
-            $pdo->rollBack();
-            echo "Auction $auctionId ended without bids.\n";
-            return;
-        }
 
-        // 3. Check whether reserve price was met
-        if (
-            $auction['reservePrice'] !== null &&
-            price_in_pence($winningBid['amount']) <
-                price_in_pence($auction['reservePrice'])
-        ) {
-            $pdo->rollBack();
-            echo "Auction $auctionId did not meet the reserve price.\n";
-            return;
-        }
 
-        // 4. Prepare emails for buyer and seller
-        $price = number_format((float) $winningBid['amount'], 2);
+        // 3. Handle the different auction outcomes
         $auctionTitle = $auction['title'];
 
-        $notifications = [
-            [
-                'sold',
-                (int) $auction['sellerId'],
-                'Your item has sold!',
-                "Your auction \"$auctionTitle\" sold for £$price."
-            ],
-            [
-                'bought',
-                (int) $winningBid['buyerId'],
-                'You won an auction!',
-                "Congratulations! You won \"$auctionTitle\" for £$price."
-            ]
-        ];
+        if ($outcome['auctionStatus'] === 'no_bids') {
+            // No bids: notify the seller
+            $notifications = [
+                [
+                    'unsold',
+                    (int) $auction['sellerId'],
+                    'Your auction ended without bids',
+                    "Your auction \"$auctionTitle\" ended without any bids. The item was not sold."
+                ]
+            ];
+
+        } elseif ($outcome['auctionStatus'] === 'reserve_not_met') {
+            // Reserve not met: notify seller and highest bidder
+            $price = number_format((float) $outcome['winningAmount'], 2);
+
+            $notifications = [
+                [
+                    'unsold',
+                    (int) $auction['sellerId'],
+                    'Your auction did not sell',
+                    "Your auction \"$auctionTitle\" ended with a highest bid of £$price, below your reserve price."
+                ],
+                [
+                    'unsold',
+                    (int) $outcome['winnerId'],
+                    'Auction ended without a sale',
+                    "Your bid of £$price on \"$auctionTitle\" did not meet the reserve price. The item was not sold."
+                ]
+            ];
+
+        } else {
+
+            // 4. Successful auction: notify buyer and seller
+            $price = number_format((float) $outcome['winningAmount'], 2);
+
+            $notifications = [
+                [
+                    'sold',
+                    (int) $auction['sellerId'],
+                    'Your item has sold!',
+                    "Your auction \"$auctionTitle\" sold for £$price."
+                ],
+                [
+                    'bought',
+                    (int) $outcome['winnerId'],
+                    'You won an auction!',
+                    "Congratulations! You won \"$auctionTitle\" for £$price."
+                ]
+            ];
+        }
+
+
+
 
         // 5. Create notifications only if not already present
         foreach ($notifications as $notification) {
