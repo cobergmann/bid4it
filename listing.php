@@ -84,11 +84,20 @@ if ($now < $end_time) {
     $time_remaining = ' (in ' . display_time_remaining($time_to_end) . ')';
 }
 
-// TODO: If the user has a session, use it to make a query to the database
-//       to determine if the user is already watching this item.
-//       For now, this is hardcoded.
-$has_session = true;
+$has_session = is_logged_in();
 $watching = false;
+
+// Check whether the buyer is already watching this auction
+if (is_buyer()) {
+    $stmt = $pdo->prepare(
+        'SELECT 1 FROM AuctionWatchlist
+         WHERE userId = ? AND auctionId = ?'
+    );
+
+    $stmt->execute([$_SESSION['userId'], $item_id]);
+    $watching = (bool) $stmt->fetchColumn();
+}
+
 ?>
 
 
@@ -102,7 +111,7 @@ $watching = false;
 <?php
 /* The following watchlist functionality uses JavaScript, but could
    just as easily use PHP as in other places in the code */
-if ($now < $end_time):
+if ($now < $end_time && is_buyer()):
     ?>
     <div id="watch_nowatch" <?php if ($has_session && $watching) echo ('style="display: none"'); ?> >
       <button type="button" class="btn btn-outline-secondary btn-sm" onclick="addToWatchlist()">+ Add to watchlist</button>

@@ -202,6 +202,7 @@ try {
         $notificationIds[] = (int) $pdo->lastInsertId();
     }
 
+
     // 10. Notify buyers watching this auction
     $stmt = $pdo->prepare(
         'SELECT userId FROM AuctionWatchlist
@@ -210,6 +211,14 @@ try {
 
     $stmt->execute([$auctionId, $_SESSION['userId']]);
     $watchers = $stmt->fetchAll(PDO::FETCH_COLUMN);
+
+    // Prepare the INSERT statement only once
+    $insertNotification = $pdo->prepare(
+        "INSERT INTO Notification
+         (notificationType, notificationTitle,
+          notificationMessage, userId, bidId)
+         VALUES ('bid_update', ?, ?, ?, ?)"
+    );
 
     foreach ($watchers as $watcherId) {
 
@@ -226,14 +235,8 @@ try {
             . number_format((float) $amount, 2)
             . ' on auction #' . $auctionId . '.';
 
-        $stmt = $pdo->prepare(
-            "INSERT INTO Notification
-             (notificationType, notificationTitle,
-              notificationMessage, userId, bidId)
-             VALUES ('bid_update', ?, ?, ?, ?)"
-        );
-
-        $stmt->execute([
+        // Reuse the prepared statement for each watcher
+        $insertNotification->execute([
             $title,
             $message,
             $watcherId,
@@ -242,6 +245,7 @@ try {
 
         $notificationIds[] = (int) $pdo->lastInsertId();
     }
+
 
 
     // Save all changes
