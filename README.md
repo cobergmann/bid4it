@@ -187,6 +187,12 @@ line and the overview on the seller page come from `get_review_summary()` in
 `utilities.php`, so the figures cannot drift apart. Browse pages carry no
 seller information, so the summary does not appear there.
 
+Buyers are prompted in two places. The won-auction email links straight to the
+listing, and on **My Bids** an auction you won but have not reviewed shows an
+"Auction won" badge and a "Give feedback" button in place of "View auction".
+Both read `AuctionOutcome`, so the prompt does not depend on whether the
+auction-end worker has run.
+
 `reviews.php` is the seller's review page. It takes `?seller_id=N`, which the
 seller's name on a listing links to, and falls back to the logged-in seller's
 own id so the **My Reviews** nav item needs no parameter. Three queries back
@@ -221,10 +227,13 @@ If sending the email fails, the new bid is still saved.
 `process_ended_auctions.php` checks auctions that have ended.
 
 If the highest bid meets the reserve price, two notifications are created:
-- **Winning buyer (`bought`):** Congratulations! You won the auction.
+- **Winning buyer (`bought`):** Congratulations! You won the auction, plus a
+  link to the listing so the buyer can review the seller. The link is absolute
+  because the email is plain text, and is built from `BASE_URL`.
 - **Seller (`sold`):** Your item has been sold.
 
-Auctions without bids or with an unmet reserve price are skipped.
+Auctions without bids or with an unmet reserve price are handled too — see
+[Unsuccessful auction notifications](#unsuccessful-auction-notifications).
 
 The script checks for existing notifications to avoid creating duplicates on repeated runs.
 
