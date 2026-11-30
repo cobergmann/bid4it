@@ -10,6 +10,9 @@ if (PHP_SAPI !== 'cli') {
 require_once __DIR__ . '/db_connection.php';
 require_once __DIR__ . '/send_notification_email.php';
 
+// Links in emails need an absolute URL. An existing config.ini predates this
+// key, so fall back to the port the Makefile serves on.
+define('BASE_URL', rtrim($config['BASE_URL'] ?? 'http://localhost:8080', '/'));
 
 // Check one auction and create its end notifications
 function process_ended_auction(PDO $pdo, int $auctionId)
@@ -53,8 +56,6 @@ function process_ended_auction(PDO $pdo, int $auctionId)
         $stmt->execute([$auctionId]);
         $outcome = $stmt->fetch(PDO::FETCH_ASSOC);
 
-
-
         // 3. Handle the different auction outcomes
         $auctionTitle = $auction['title'];
 
@@ -68,7 +69,6 @@ function process_ended_auction(PDO $pdo, int $auctionId)
                     "Your auction \"$auctionTitle\" ended without any bids. The item was not sold."
                 ]
             ];
-
         } elseif ($outcome['auctionStatus'] === 'reserve_not_met') {
             // Reserve not met: notify seller and highest bidder
             $price = number_format((float) $outcome['winningAmount'], 2);
@@ -87,11 +87,11 @@ function process_ended_auction(PDO $pdo, int $auctionId)
                     "Your bid of £$price on \"$auctionTitle\" did not meet the reserve price. The item was not sold."
                 ]
             ];
-
         } else {
-
             // 4. Successful auction: notify buyer and seller
             $price = number_format((float) $outcome['winningAmount'], 2);
+
+            $reviewUrl = BASE_URL . "/listing.php?item_id=$auctionId";
 
             $notifications = [
                 [
@@ -104,13 +104,11 @@ function process_ended_auction(PDO $pdo, int $auctionId)
                     'bought',
                     (int) $outcome['winnerId'],
                     'You won an auction!',
-                    "Congratulations! You won \"$auctionTitle\" for £$price."
+                    "Congratulations! You won \"$auctionTitle\" for £$price.\n"
+                        . "Please leave a review for the seller here: $reviewUrl"
                 ]
             ];
         }
-
-
-
 
         // 5. Create notifications only if not already present
         foreach ($notifications as $notification) {
