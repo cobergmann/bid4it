@@ -9,7 +9,8 @@
 --
 -- Scenarios deliberately included, mapped to the design brief capabilities:
 --   cap 1  users 1-2 are sellers only, 4-10 and 12 buyers only,
---          3 and 11 are both (role privileges)
+--          3 and 11 are both, and 14 is the administrator and neither
+--          (role privileges)
 --   cap 2  auctions with and without a reserve price, every itemCondition
 --          value, multiple images per item
 --   cap 3  all twelve categories are populated and 34 auctions are spread
@@ -54,20 +55,24 @@ DELETE FROM User;
 -- ---------------------------------------------------------------------------
 -- Users. passwordHash is bcrypt for "password123".
 -- ---------------------------------------------------------------------------
-INSERT INTO User (userId, username, email, firstName, lastName, passwordHash, isSeller, isBuyer) VALUES
-(1,  'alice_mercer',   'alice.mercer@example.com',   'Alice',  'Mercer',   '$2y$12$aoE9miElk/Ks0hbKgpS0s.Nzvq8gWLpTNVDHylOdBFFkQseCwIPGS', TRUE,  FALSE),
-(2,  'ben_koch',       'ben.koch@example.com',       'Ben',    'Koch',     '$2y$12$aoE9miElk/Ks0hbKgpS0s.Nzvq8gWLpTNVDHylOdBFFkQseCwIPGS', TRUE,  FALSE),
-(3,  'cara_whitfield', 'cara.whitfield@example.com', 'Cara',   'Whitfield','$2y$12$aoE9miElk/Ks0hbKgpS0s.Nzvq8gWLpTNVDHylOdBFFkQseCwIPGS', TRUE,  TRUE),
-(4,  'dmitri_laurent', 'dmitri.laurent@example.com', 'Dmitri', 'Laurent',  '$2y$12$aoE9miElk/Ks0hbKgpS0s.Nzvq8gWLpTNVDHylOdBFFkQseCwIPGS', FALSE, TRUE),
-(5,  'elena_pappas',   'elena.pappas@example.com',   'Elena',  'Pappas',   '$2y$12$aoE9miElk/Ks0hbKgpS0s.Nzvq8gWLpTNVDHylOdBFFkQseCwIPGS', FALSE, TRUE),
-(6,  'femi_adeyemi',   'femi.adeyemi@example.com',   'Femi',   'Adeyemi',  '$2y$12$aoE9miElk/Ks0hbKgpS0s.Nzvq8gWLpTNVDHylOdBFFkQseCwIPGS', FALSE, TRUE),
-(7,  'grace_hollis',   'grace.hollis@example.com',   'Grace',  'Hollis',   '$2y$12$aoE9miElk/Ks0hbKgpS0s.Nzvq8gWLpTNVDHylOdBFFkQseCwIPGS', FALSE, TRUE),
-(8,  'hiro_tanabe',    'hiro.tanabe@example.com',    'Hiro',   'Tanabe',   '$2y$12$aoE9miElk/Ks0hbKgpS0s.Nzvq8gWLpTNVDHylOdBFFkQseCwIPGS', FALSE, TRUE),
-(9,  'ines_ribeiro',   'ines.ribeiro@example.com',   'Ines',   'Ribeiro',  '$2y$12$aoE9miElk/Ks0hbKgpS0s.Nzvq8gWLpTNVDHylOdBFFkQseCwIPGS', FALSE, TRUE),
-(10, 'jonas_brandt',   'jonas.brandt@example.com',   'Jonas',  'Brandt',   '$2y$12$aoE9miElk/Ks0hbKgpS0s.Nzvq8gWLpTNVDHylOdBFFkQseCwIPGS', FALSE, TRUE),
-(11, 'kira_sandoval',  'kira.sandoval@example.com',  'Kira',   'Sandoval', '$2y$12$aoE9miElk/Ks0hbKgpS0s.Nzvq8gWLpTNVDHylOdBFFkQseCwIPGS', TRUE,  TRUE),
-(12, 'liam_odonnell',  'liam.odonnell@example.com',  'Liam',   'Odonnell', '$2y$12$aoE9miElk/Ks0hbKgpS0s.Nzvq8gWLpTNVDHylOdBFFkQseCwIPGS', FALSE, TRUE),
-(13, 'marta_lindqvist','marta.lindqvist@example.com','Marta',  'Lindqvist','$2y$12$aoE9miElk/Ks0hbKgpS0s.Nzvq8gWLpTNVDHylOdBFFkQseCwIPGS', TRUE,  FALSE);
+INSERT INTO User (userId, username, email, firstName, lastName, passwordHash, isSeller, isBuyer, isAdmin) VALUES
+(1,  'alice_mercer',   'alice.mercer@example.com',   'Alice',  'Mercer',   '$2y$12$aoE9miElk/Ks0hbKgpS0s.Nzvq8gWLpTNVDHylOdBFFkQseCwIPGS', TRUE,  FALSE, FALSE),
+(2,  'ben_koch',       'ben.koch@example.com',       'Ben',    'Koch',     '$2y$12$aoE9miElk/Ks0hbKgpS0s.Nzvq8gWLpTNVDHylOdBFFkQseCwIPGS', TRUE,  FALSE, FALSE),
+(3,  'cara_whitfield', 'cara.whitfield@example.com', 'Cara',   'Whitfield','$2y$12$aoE9miElk/Ks0hbKgpS0s.Nzvq8gWLpTNVDHylOdBFFkQseCwIPGS', TRUE,  TRUE,  FALSE),
+(4,  'dmitri_laurent', 'dmitri.laurent@example.com', 'Dmitri', 'Laurent',  '$2y$12$aoE9miElk/Ks0hbKgpS0s.Nzvq8gWLpTNVDHylOdBFFkQseCwIPGS', FALSE, TRUE,  FALSE),
+(5,  'elena_pappas',   'elena.pappas@example.com',   'Elena',  'Pappas',   '$2y$12$aoE9miElk/Ks0hbKgpS0s.Nzvq8gWLpTNVDHylOdBFFkQseCwIPGS', FALSE, TRUE,  FALSE),
+(6,  'femi_adeyemi',   'femi.adeyemi@example.com',   'Femi',   'Adeyemi',  '$2y$12$aoE9miElk/Ks0hbKgpS0s.Nzvq8gWLpTNVDHylOdBFFkQseCwIPGS', FALSE, TRUE,  FALSE),
+(7,  'grace_hollis',   'grace.hollis@example.com',   'Grace',  'Hollis',   '$2y$12$aoE9miElk/Ks0hbKgpS0s.Nzvq8gWLpTNVDHylOdBFFkQseCwIPGS', FALSE, TRUE,  FALSE),
+(8,  'hiro_tanabe',    'hiro.tanabe@example.com',    'Hiro',   'Tanabe',   '$2y$12$aoE9miElk/Ks0hbKgpS0s.Nzvq8gWLpTNVDHylOdBFFkQseCwIPGS', FALSE, TRUE,  FALSE),
+(9,  'ines_ribeiro',   'ines.ribeiro@example.com',   'Ines',   'Ribeiro',  '$2y$12$aoE9miElk/Ks0hbKgpS0s.Nzvq8gWLpTNVDHylOdBFFkQseCwIPGS', FALSE, TRUE,  FALSE),
+(10, 'jonas_brandt',   'jonas.brandt@example.com',   'Jonas',  'Brandt',   '$2y$12$aoE9miElk/Ks0hbKgpS0s.Nzvq8gWLpTNVDHylOdBFFkQseCwIPGS', FALSE, TRUE,  FALSE),
+(11, 'kira_sandoval',  'kira.sandoval@example.com',  'Kira',   'Sandoval', '$2y$12$aoE9miElk/Ks0hbKgpS0s.Nzvq8gWLpTNVDHylOdBFFkQseCwIPGS', TRUE,  TRUE,  FALSE),
+(12, 'liam_odonnell',  'liam.odonnell@example.com',  'Liam',   'Odonnell', '$2y$12$aoE9miElk/Ks0hbKgpS0s.Nzvq8gWLpTNVDHylOdBFFkQseCwIPGS', FALSE, TRUE,  FALSE),
+(13, 'marta_lindqvist','marta.lindqvist@example.com','Marta',  'Lindqvist','$2y$12$aoE9miElk/Ks0hbKgpS0s.Nzvq8gWLpTNVDHylOdBFFkQseCwIPGS', TRUE,  FALSE, FALSE),
+-- The site administrator. isSeller and isBuyer are deliberately FALSE: the
+-- existing require_seller() and require_buyer() guards then keep this account
+-- out of every buyer and seller action without needing any extra checks.
+(14, 'site_admin',     'admin@example.com',          'Nadia',  'Okonkwo',  '$2y$12$aoE9miElk/Ks0hbKgpS0s.Nzvq8gWLpTNVDHylOdBFFkQseCwIPGS', FALSE, FALSE, TRUE);
 
 -- ---------------------------------------------------------------------------
 -- Auctions

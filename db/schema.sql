@@ -8,6 +8,7 @@ CREATE TABLE
         passwordHash VARCHAR(255) NOT NULL, -- 255 recommended in PHP documentation for password_hash function
         isSeller BOOLEAN NOT NULL,
         isBuyer BOOLEAN NOT NULL,
+        isAdmin BOOLEAN NOT NULL DEFAULT FALSE, -- Registering admins is an operator task, not an application feature
         PRIMARY KEY (userId),
         UNIQUE KEY uq_user_email (email),
         UNIQUE KEY uq_user_username (username)
