@@ -63,21 +63,6 @@ function process_ended_auction(PDO $pdo, int $auctionId)
         $winningBid = $stmt->fetch(PDO::FETCH_ASSOC);
 
 
-        // 3. Handle auctions with no bids
-        $auctionTitle = $auction['title'];
-
-        if (!$winningBid) {
-            $notifications = [
-                [
-                    'unsold',
-                    (int) $auction['sellerId'],
-                    'Your auction ended without bids',
-                    "Your auction \"$auctionTitle\" ended without any bids. The item was not sold."
-                ]
-            ];
-        }
-
-
         // 3. Handle unsuccessful auctions
         $auctionTitle = $auction['title'];
 
@@ -118,7 +103,6 @@ function process_ended_auction(PDO $pdo, int $auctionId)
 
         // 4. Prepare emails for buyer and seller
         $price = number_format((float) $winningBid['amount'], 2);
-        $auctionTitle = $auction['title'];
 
         $notifications = [
             [
