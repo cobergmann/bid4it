@@ -58,16 +58,19 @@ Emails are not delivered to real inboxes. Mailpit is used for local testing.
 
 ## Sessions and authentication
 
-`auth.php` starts the session and provides four predicates — `is_logged_in()`,
-`current_user()`, `is_seller()` and `is_buyer()` — and three guards:
-`require_login()`, `require_seller()` and `require_buyer()`. `header.php`
-includes it, so any page with the header can call the predicates.
+`auth.php` starts the session and provides five predicates — `is_logged_in()`,
+`current_user()`, `is_seller()`, `is_buyer()` and `is_admin()` — and four
+guards: `require_login()`, `require_seller()`, `require_buyer()` and
+`require_admin()`. `header.php` includes it, so any page with the header can
+call the predicates.
 
-The session holds `userId`, `username`, `isSeller` and `isBuyer`. A user can be
-both a seller and a buyer, so roles are two separate flags rather than one
-account type. It also carries `flash`, a one-shot notice that `header.php`
-prints as an alert and then clears, so a message survives a redirect but is
-gone on the page after.
+The session holds `userId`, `username`, `isSeller`, `isBuyer` and `isAdmin`. A
+user can be both a seller and a buyer, so roles are separate flags rather than
+one account type. An administrator is neither: the account carries `isAdmin`
+alone, which is what keeps `require_seller()` and `require_buyer()` rejecting
+it everywhere without any extra checks. It also carries `flash`, a one-shot
+notice that `header.php` prints as an alert and then clears, so a message
+survives a redirect but is gone on the page after.
 
 Access control lives in the guards, not in the navigation. `header.php` only
 hides links a user has no use for; the guards are what make a page
@@ -75,9 +78,9 @@ unreachable. Each one redirects and then calls `exit`, and **the `exit` is the
 part that matters** — `header('Location: ...')` alone does not stop the
 script, so the page body still renders and is still sent. `require_login()`
 sets a flash and redirects to `index.php`, where the login modal lives; the
-two role guards redirect to `browse.php`. Both role guards call
-`require_login()` first, so a logged-out visitor is asked to log in rather
-than told they hold the wrong kind of account.
+three role guards redirect to `browse.php`. All three call `require_login()`
+first, so a logged-out visitor is asked to log in rather than told they hold
+the wrong kind of account.
 
 A guard must run **before** `include_once 'header.php'`, because that file
 prints the doctype and no redirect is possible once any output has been sent.
@@ -486,14 +489,15 @@ http://localhost:8081 once the containers are up. Sign in as `bid4it` with
 
 ## Seed data
 
-`db/seed.sql` populates 13 users, 34 auctions spread across all twelve categories,
+`db/seed.sql` populates 14 users, 34 auctions spread across all twelve categories,
 107 bids, 33 watchlist entries, 25 notifications and 12 reviews. Every seed user
 has the password `password123`.
 
 All timestamps are relative to `NOW()`, so the data is demo-ready whenever it
 is loaded. The set deliberately includes:
 
-- sellers, buyers, and two users who are both
+- sellers, buyers, two users who are both, and one administrator who is
+  neither (`site_admin`)
 - fifteen ended auctions with a winner, one whose reserve was not met, and one
   that drew no bids, so all three `AuctionOutcome` states are present
 - two auctions ending within the hour, for demonstrating a live bid
