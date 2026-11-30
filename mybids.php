@@ -14,7 +14,7 @@ $stmt = $pdo->prepare(
         a.auctionId,
         a.title,
         a.endDate,
-        (a.startDate <= NOW() AND a.endDate > NOW()) AS isActive,
+        (a.startDate <= NOW() AND ao.auctionId IS NULL) AS isActive,
         mine.myHighestBid,
         overall.highestBid
 
@@ -32,6 +32,8 @@ $stmt = $pdo->prepare(
          FROM Bid
          GROUP BY auctionId
      ) overall ON a.auctionId = overall.auctionId
+
+     LEFT JOIN AuctionOutcome ao ON ao.auctionId = a.auctionId
 
      ORDER BY a.endDate DESC'
 );
@@ -117,4 +119,3 @@ include_once 'header.php';
 </div>
 
 <?php include_once 'footer.php'; ?>
-

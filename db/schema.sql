@@ -134,6 +134,7 @@ SELECT
     wb.buyerId AS winnerId,
     wb.amount AS winningAmount,
     CASE
+        WHEN a.endDate > NOW() THEN 'seller_deleted' -- see WHERE: deleted seller ends auction
         WHEN wb.bidId IS NULL THEN 'no_bids'
         WHEN a.reservePrice > wb.amount THEN 'reserve_not_met'
         ELSE 'sold'
@@ -146,4 +147,4 @@ LEFT JOIN Bid wb ON wb.bidId = (
     ORDER BY amount DESC, bidId DESC
     LIMIT 1
 )
-WHERE endDate <= NOW();
+WHERE endDate <= NOW() OR a.sellerId IS NULL;
