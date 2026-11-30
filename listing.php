@@ -20,7 +20,8 @@ $sql = 'SELECT a.auctionId, a.title, a.itemDescription, a.category,
                  ao.winningAmount,
                  r.score,
                  r.comment,
-                 u2.username AS winnerName
+                 u2.username AS winnerName,
+                 a.sellerId
           FROM Auction a
           LEFT JOIN User u ON u.userId = a.sellerId
           LEFT JOIN (
@@ -178,10 +179,15 @@ echo thumbnail_html(
     <ul class="list-unstyled mt-3">
       <li><strong>Category:</strong> <?php echo h($auction['category']); ?></li>
       <li><strong>Condition:</strong> <?php echo h(ucfirst($auction['itemCondition'])); ?></li>
-      <li><strong>Seller:</strong> <?php echo h($auction['sellerName'] ?? 'Account deleted'); ?></li>
+      <li><strong>Seller:</strong> <?php
+if ($auction['sellerName']) {
+    echo '<a href="reviews.php?seller_id=' . (int) $auction['sellerId'] . '">' . h($auction['sellerName']) . '</a>';
+} else {
+    echo 'Account deleted';
+}
+?></li>
       <li><strong>Starting price:</strong> £<?php echo number_format($auction['startingPrice'], 2); ?></li>
     </ul>
-
 
     <!-- Live bidding history -->
     <div id="live-bids"
