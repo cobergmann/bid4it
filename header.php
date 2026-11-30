@@ -98,6 +98,12 @@ if (is_seller()) {
       <a class=\"nav-link btn border-light\" href=\"create_auction.php\">+ Create auction</a>
     </li>");
 }
+if (is_admin()) {
+    echo ("
+\t<li class=\"nav-item mx-1\">
+      <a class=\"nav-link\" href=\"admin.php\">Admin Console</a>
+    </li>");
+}
 ?>
   </ul>
 </nav>
