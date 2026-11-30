@@ -110,11 +110,12 @@ if (is_admin()) {
 
 <?php
 if (isset($_SESSION['flash'])) {
+    $type = $_SESSION['flash_type'] ?? 'success';
     echo '<div class="container my-3">'
-        . '<div class="alert alert-success" role="alert">'
+        . '<div class="alert alert-' . $type . '" role="alert">'
         . htmlspecialchars($_SESSION['flash'])
         . '</div></div>';
-    unset($_SESSION['flash']);  // only show this once after registration
+    unset($_SESSION['flash'], $_SESSION['flash_type']);
 }
 ?>
 
