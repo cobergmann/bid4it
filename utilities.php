@@ -153,4 +153,22 @@ function print_listings(array $rows)
     <?php
 }
 
+// get_review_summary:
+// This function returns an array including the number of reviews and the average score across these reviews for a seller.
+function get_review_summary($pdo, $seller_id)
+{
+    $query = <<<SQL
+        SELECT
+            COUNT(r.score) AS numReviews,
+            AVG(r.score) AS avgScore
+        FROM Auction a
+        LEFT JOIN Review r ON r.auctionId = a.auctionId
+        WHERE a.sellerId = ? -- no GROUP BY needed since the WHERE sets the group
+        SQL;
+    $stmt = $pdo->prepare($query);
+    $stmt->execute([$seller_id]);
+    $summary = $stmt->fetch(PDO::FETCH_ASSOC);
+    return array((int) $summary['numReviews'], $summary['avgScore']);
+}
+
 ?>

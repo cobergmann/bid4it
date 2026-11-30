@@ -50,18 +50,8 @@ if ($seller === false) {
     exit();
 }
 
-// Summarise the seller's overviews
-$query = <<<SQL
-    SELECT
-        COUNT(r.score) AS numReviews,
-        AVG(r.score) AS avgScore
-    FROM Auction a
-    LEFT JOIN Review r ON r.auctionId = a.auctionId
-    WHERE a.sellerId = ? -- no GROUP BY needed since the WHERE sets the group
-    SQL;
-$stmt = $pdo->prepare($query);
-$stmt->execute([$seller_id]);
-$summary = $stmt->fetch(PDO::FETCH_ASSOC);
+// Summarise the seller's reviews
+list($num_reviews, $avg_score) = get_review_summary($pdo, $seller_id);
 
 // List all reviews, sorted by date desc
 $query = <<<SQL
@@ -76,8 +66,6 @@ $stmt = $pdo->prepare($query);
 $stmt->execute([$seller_id]);
 $reviews = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-$num_reviews = (int) $summary['numReviews'];
-$avg_score = $summary['avgScore'];
 ?>
 
 <div class="container">

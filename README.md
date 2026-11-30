@@ -181,6 +181,12 @@ On an ended auction `listing.php` shows the review if one exists, the form if
 the viewer is the winner and has not reviewed yet, and otherwise a note that no
 review has been written.
 
+Every listing also shows the seller's standing next to their name: the average
+score and how many reviews it is drawn from, or "No reviews yet". Both that
+line and the overview on the seller page come from `get_review_summary()` in
+`utilities.php`, so the figures cannot drift apart. Browse pages carry no
+seller information, so the summary does not appear there.
+
 `reviews.php` is the seller's review page. It takes `?seller_id=N`, which the
 seller's name on a listing links to, and falls back to the logged-in seller's
 own id so the **My Reviews** nav item needs no parameter. Three queries back
