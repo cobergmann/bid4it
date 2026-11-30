@@ -1,6 +1,6 @@
 <?php include_once ('header.php') ?>
-<?php require_once ('utilities.php') ?>
-<?php require_once ('db_connection.php') ?>
+<?php require_once __DIR__ . '/utilities.php'; ?>
+<?php require_once __DIR__ . '/db_connection.php'; ?>
 
 <?php
 // Get item id from the URL, correct for possible non-integer values.
@@ -14,7 +14,14 @@ $sql = 'SELECT a.auctionId, a.title, a.itemDescription, a.category,
                  a.itemCondition, a.startingPrice, a.reservePrice, a.endDate,
                  u.username AS sellerName,
                  COALESCE(bs.highestBid, a.startingPrice) AS currentPrice,
-                 COALESCE(bs.numBids, 0)                  AS numBids
+                 COALESCE(bs.numBids, 0)                  AS numBids,
+                 ao.winnerId,
+                 ao.auctionStatus,
+                 ao.winningAmount,
+                 r.score,
+                 r.comment,
+                 u2.username AS winnerName,
+                 a.sellerId
           FROM Auction a
           LEFT JOIN User u ON u.userId = a.sellerId
           LEFT JOIN (
@@ -22,6 +29,9 @@ $sql = 'SELECT a.auctionId, a.title, a.itemDescription, a.category,
               FROM Bid
               GROUP BY auctionId
           ) bs ON bs.auctionId = a.auctionId
+          LEFT JOIN AuctionOutcome ao ON ao.auctionId = a.auctionId
+          LEFT JOIN User u2 ON u2.userId = ao.winnerId
+          LEFT JOIN Review r ON r.auctionId = a.auctionId
           WHERE a.auctionId = ?';
 $stmt = $pdo->prepare($sql);
 $stmt->execute([$item_id]);
@@ -42,6 +52,10 @@ $description = $auction['itemDescription'];
 $current_price = (float) $auction['currentPrice'];
 $num_bids = (int) $auction['numBids'];
 $end_time = new DateTime($auction['endDate']);
+$winner_id = $auction['winnerId'];
+$auction_status = $auction['auctionStatus'];
+$review_score = $auction['score'];
+$review_comment = $auction['comment'];
 
 // Get the bid history for selected auction, with highest bids first
 $stmt = $pdo->prepare('SELECT b.amount, b.createdAt, u.username AS bidderName
@@ -66,14 +80,25 @@ $image_paths = $stmt->fetchAll(PDO::FETCH_COLUMN);
 // (sold/not sold, if not why, if sold; to whom and for how much)
 $now = new DateTime();
 $outcome = '';
+$review_mode = '';
 if ($now > $end_time) {
-    if (count($bids) == 0) {
-        $outcome = 'This auction ended with no bids.';
-    } elseif ($auction['reservePrice'] !== null && $current_price < (float) $auction['reservePrice']) {
+    if ($auction_status === 'sold') {
+        $outcome = 'This auction was won by ' . $auction['winnerName']
+            . ' for £' . number_format($auction['winningAmount'], 2) . '.';
+    } elseif ($auction_status === 'reserve_not_met') {
         $outcome = 'This auction ended without meeting the reserve price, so the item was not sold.';
-    } else {
-        $outcome = 'This auction was won by ' . $bids[0]['bidderName']
-            . ' for £' . number_format($current_price, 2) . '.';
+    } elseif ($auction_status === 'no_bids') {
+        $outcome = 'This auction ended with no bids.';
+    }
+    // Which review block the template should render for a completed sale.
+    if ($auction_status === 'sold') {
+        if ($review_score) {
+            $review_mode = 'review';
+        } elseif (is_logged_in() && $_SESSION['userId'] == $winner_id) {
+            $review_mode = 'form';
+        } else {
+            $review_mode = 'none';
+        }
     }
 }
 
@@ -162,10 +187,15 @@ echo thumbnail_html(
     <ul class="list-unstyled mt-3">
       <li><strong>Category:</strong> <?php echo h($auction['category']); ?></li>
       <li><strong>Condition:</strong> <?php echo h(ucfirst($auction['itemCondition'])); ?></li>
-      <li><strong>Seller:</strong> <?php echo h($auction['sellerName'] ?? 'Account deleted'); ?></li>
+      <li><strong>Seller:</strong> <?php
+if ($auction['sellerName']) {
+    echo '<a href="reviews.php?seller_id=' . (int) $auction['sellerId'] . '">' . h($auction['sellerName']) . '</a>';
+} else {
+    echo 'Account deleted';
+}
+?></li>
       <li><strong>Starting price:</strong> £<?php echo number_format($auction['startingPrice'], 2); ?></li>
     </ul>
-
 
     <!-- Live bidding history -->
     <div id="live-bids"
@@ -240,6 +270,53 @@ echo thumbnail_html(
      This auction ended <?php echo (date_format($end_time, 'j M H:i')) ?>
      <!-- Result of the auction printed here -->
       <br><?php echo h($outcome); ?></p>
+
+    <?php
+    // Retrieve any error from add_review.php, then clear it so it shows once
+    $review_error = $_SESSION['review_error'] ?? null;
+    unset($_SESSION['review_error']);
+    ?>
+
+    <?php if ($review_error): ?>
+      <div class="alert alert-danger" role="alert">
+        <?php echo h($review_error); ?>
+      </div>
+    <?php endif; ?>
+
+    <?php if ($review_mode === 'review'): ?>
+      <div class="card mb-3">
+        <div class="card-body">
+          <h6 class="card-title">Buyer review</h6>
+          <span class="badge badge-<?php echo $review_score >= 4 ? 'success' : ($review_score >= 3 ? 'warning' : 'danger'); ?>">
+            <?php echo (int) $review_score; ?> / 5
+          </span>
+          <?php if ($review_comment): ?>
+            <p class="card-text text-muted mt-2 mb-0"><?php echo nl2br(h($review_comment)); ?></p>
+          <?php endif; ?>
+        </div>
+      </div>
+    <?php elseif ($review_mode === 'form'): ?>
+      <div class="card mb-3">
+        <div class="card-body">
+          <h6 class="card-title">Review this seller</h6>
+          <form method="POST" action="add_review.php">
+            <input type="hidden" name="auctionId" value="<?php echo (int) $item_id; ?>">
+            <div class="form-group">
+              <label for="score">Rating out of 5</label>
+              <input type="number" class="form-control" id="score" name="score"
+                     min="1" max="5" step="1" required>
+            </div>
+            <div class="form-group">
+              <label for="comment">Comment <small class="text-muted">(optional, up to 1000 characters)</small></label>
+              <textarea class="form-control" id="comment" name="comment" rows="3"></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary form-control">Submit review</button>
+          </form>
+        </div>
+      </div>
+    <?php elseif ($review_mode === 'none'): ?>
+      <p class="text-muted">The buyer has not reviewed this seller yet.</p>
+    <?php endif; ?>
 <?php else: ?>
      Auction ends <?php echo (date_format($end_time, 'j M H:i') . $time_remaining) ?></p>
 

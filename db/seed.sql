@@ -12,7 +12,7 @@
 --          3 and 11 are both (role privileges)
 --   cap 2  auctions with and without a reserve price, every itemCondition
 --          value, multiple images per item
---   cap 3  all twelve categories are populated and 20 auctions are spread
+--   cap 3  all twelve categories are populated and 34 auctions are spread
 --          across them for search, browsing and re-sorting
 --   cap 4  auctions 1-5 have already ended (4 of them met their reserve and
 --          have a winner; auction 4 did NOT meet its reserve, so it has a
@@ -20,12 +20,30 @@
 --          so a live bid can be demonstrated; 8-20 are open
 --   E5     watchlist rows plus notifications in three states:
 --          delivered+seen, delivered+unseen, and not yet delivered
+--   E1-4   seller reviews. Auctions 21-31 are older sales that exist to give
+--          sellers a reputation history:
+--            seller 1  (alice_mercer)  5 reviews, average 4.60
+--            seller 2  (ben_koch)      4 reviews, average 2.00
+--            seller 3  (cara_whitfield) 2 reviews, average 5.00
+--            seller 11 (kira_sandoval) 1 review,  average 3.00
+--            seller 13 (marta_lindqvist) no sales yet, so no reviews
+--          Auctions 3, 5 and 25 sold but are NOT reviewed, so the winners
+--          (femi_adeyemi, grace_hollis, dmitri_laurent) can demonstrate
+--          writing one. Scores 1 to 5 all appear, and three reviews are a
+--          score with no comment.
+--          Auction 34 ended with no bids at all, which is the third
+--          AuctionOutcome status alongside sold and reserve_not_met.
+--          Auctions 21-31 deliberately carry no sold/bought notification
+--          rows: they predate notification processing, which also shows
+--          that review eligibility is derived from the bids rather than
+--          from whether the auction has been processed.
 --   E6     bidders cluster by interest, which gives collaborative filtering
 --          something real to find:
 --            photography/collectibles - users 4, 8, 9
 --            computing/electronics    - users 5, 10, 12
 --            instruments              - users 6, 7
 
+DELETE FROM Review;
 DELETE FROM Notification;
 DELETE FROM Bid;
 DELETE FROM AuctionWatchlist;
@@ -48,7 +66,8 @@ INSERT INTO User (userId, username, email, firstName, lastName, passwordHash, is
 (9,  'ines_ribeiro',   'ines.ribeiro@example.com',   'Ines',   'Ribeiro',  '$2y$12$aoE9miElk/Ks0hbKgpS0s.Nzvq8gWLpTNVDHylOdBFFkQseCwIPGS', FALSE, TRUE),
 (10, 'jonas_brandt',   'jonas.brandt@example.com',   'Jonas',  'Brandt',   '$2y$12$aoE9miElk/Ks0hbKgpS0s.Nzvq8gWLpTNVDHylOdBFFkQseCwIPGS', FALSE, TRUE),
 (11, 'kira_sandoval',  'kira.sandoval@example.com',  'Kira',   'Sandoval', '$2y$12$aoE9miElk/Ks0hbKgpS0s.Nzvq8gWLpTNVDHylOdBFFkQseCwIPGS', TRUE,  TRUE),
-(12, 'liam_odonnell',  'liam.odonnell@example.com',  'Liam',   'Odonnell', '$2y$12$aoE9miElk/Ks0hbKgpS0s.Nzvq8gWLpTNVDHylOdBFFkQseCwIPGS', FALSE, TRUE);
+(12, 'liam_odonnell',  'liam.odonnell@example.com',  'Liam',   'Odonnell', '$2y$12$aoE9miElk/Ks0hbKgpS0s.Nzvq8gWLpTNVDHylOdBFFkQseCwIPGS', FALSE, TRUE),
+(13, 'marta_lindqvist','marta.lindqvist@example.com','Marta',  'Lindqvist','$2y$12$aoE9miElk/Ks0hbKgpS0s.Nzvq8gWLpTNVDHylOdBFFkQseCwIPGS', TRUE,  FALSE);
 
 -- ---------------------------------------------------------------------------
 -- Auctions
@@ -119,7 +138,56 @@ INSERT INTO Auction (auctionId, category, title, itemCondition, itemDescription,
  55.00, NULL, NOW() - INTERVAL 1 DAY, NOW() + INTERVAL 1 DAY, 2),
 (20, 'Collectibles', 'Rolleiflex 2.8F Twin Lens Reflex Camera', 'good',
  'Planar 80mm f2.8 taking lens, both lenses clear with no separation or fungus. Shutter speeds are accurate from one second to one five hundredth. Meter is non functional, which is common for this model. Original leather case is included but the strap has perished.',
- 600.00, 950.00, NOW() - INTERVAL 10 DAY, NOW() + INTERVAL 12 DAY, 1);
+ 600.00, 950.00, NOW() - INTERVAL 10 DAY, NOW() + INTERVAL 12 DAY, 1),
+-- Auctions 21-31: older, completed sales. These exist to give sellers a
+-- review history. Every one of them ended with its reserve met, so each has
+-- a winner who is allowed to review the seller.
+(21, 'Photography', 'Pentax K1000 35mm SLR with 50mm f2 Lens', 'good',
+ 'Fully mechanical student camera with the standard 50mm f2 lens. Meter reads accurately against a handheld reference. Shutter curtains are clean and the film advance is smooth. Baseplate has light scuffing from a tripod plate. Strap lugs are unworn.',
+ 60.00, 90.00, NOW() - INTERVAL 60 DAY, NOW() - INTERVAL 45 DAY, 1),
+(22, 'Collectibles', 'Zeiss Ikon Nettar 518/16 Folding Camera', 'fair',
+ 'Medium format folding camera taking 120 roll film. Bellows are light tight after a recent test roll. Shutter fires on all speeds but the slowest is sluggish. Viewfinder glass has a small internal mark. Leather covering lifts slightly at one corner.',
+ 40.00, NULL, NOW() - INTERVAL 55 DAY, NOW() - INTERVAL 40 DAY, 1),
+(23, 'Books', 'Folio Society Lord of the Rings, Three Volumes', 'excellent',
+ 'Three volume Folio Society set in the publisher slipcase. Cloth boards are clean with sharp corners and the gilt titling is unrubbed. Maps are present and uncreased. Slipcase has faint shelf wear along the top edge. No inscriptions anywhere.',
+ 70.00, 100.00, NOW() - INTERVAL 50 DAY, NOW() - INTERVAL 35 DAY, 1),
+(24, 'Sports Equipment', 'Brompton M3L Folding Bicycle', 'good',
+ 'Three speed folding bicycle in raw lacquer. Hinges are tight and the fold is quick with no play. Chain and sprocket were replaced this year. Saddle has a small split on the nose and the rear mudguard carries a scratch. Pump and tool kit included.',
+ 300.00, 420.00, NOW() - INTERVAL 45 DAY, NOW() - INTERVAL 30 DAY, 1),
+(25, 'Art', 'Framed Botanical Etching, Nineteenth Century', 'good',
+ 'Hand coloured botanical etching in a later oak frame under glass. Plate is clean with even toning and no foxing in the image area. Margins show light handling marks under the mount. Frame has two small knocks to the lower rail.',
+ 80.00, NULL, NOW() - INTERVAL 40 DAY, NOW() - INTERVAL 25 DAY, 1),
+(26, 'Computing', 'Dell UltraSharp U2720Q 27 inch 4K Monitor', 'good',
+ 'Twenty seven inch 3840x2160 IPS panel with USB-C power delivery. No dead pixels and no backlight bleed in a dark room. Stand adjusts through its full range. Rear casing has a scuff near the cable channel. Includes USB-C and DisplayPort cables.',
+ 150.00, 200.00, NOW() - INTERVAL 58 DAY, NOW() - INTERVAL 42 DAY, 2),
+(27, 'Electronics', 'Nintendo Switch OLED with Two Controllers', 'excellent',
+ 'OLED model in white with the dock, two pairs of Joy-Con and the original HDMI and power cables. Screen is unmarked under its factory film. Both controller pairs tested for drift across all axes. Console has been reset to factory settings.',
+ 180.00, NULL, NOW() - INTERVAL 52 DAY, NOW() - INTERVAL 38 DAY, 2),
+(28, 'Computing', 'Logitech MX Master 3S Wireless Mouse', 'excellent',
+ 'Quiet click version in graphite with the USB receiver and a USB-C charging cable. Scroll wheel ratchet engages cleanly and all buttons register. Thumb rest shows no shine. Charge holds for several weeks of daily use.',
+ 40.00, 55.00, NOW() - INTERVAL 48 DAY, NOW() - INTERVAL 33 DAY, 2),
+(29, 'Musical Instruments', 'Roland FP-30X Digital Piano, 88 Keys', 'excellent',
+ 'Eighty eight key hammer action with Bluetooth audio and MIDI. Every key sounds evenly and the built in speakers are undistorted at volume. Chassis has no marks. Includes the sustain pedal, music rest and power supply. Stand not included.',
+ 300.00, 380.00, NOW() - INTERVAL 44 DAY, NOW() - INTERVAL 28 DAY, 3),
+(30, 'Books', 'Complete Sherlock Holmes, Two Volume Hardback', 'good',
+ 'Two volume hardback set containing all four novels and every short story. Bindings are tight and square. Page edges have mild tanning and one volume has a previous owner name on the half title. No markings in the text.',
+ 25.00, NULL, NOW() - INTERVAL 38 DAY, NOW() - INTERVAL 24 DAY, 3),
+(31, 'Furniture', 'Ercol Windsor Dining Chairs, Set of Four', 'good',
+ 'Four elm and beech stick back chairs with the original blonde finish. All joints are tight and none of the chairs rock. Two seats show darker patina than the others. One chair has a repaired spindle, visible but solid.',
+ 180.00, 240.00, NOW() - INTERVAL 36 DAY, NOW() - INTERVAL 22 DAY, 11),
+-- Auctions 32-33: a new seller with live listings and no sales, so this seller
+-- has no reviews at all. Keeps the no-reviews-yet case visible on browse.
+(32, 'Home and Garden', 'Weber Compact Charcoal Barbecue, 47cm', 'good',
+ 'Forty seven centimetre kettle barbecue with the ash catcher and lid thermometer. Grate and bowl have been cleaned after each use and the enamel is unchipped. Legs are straight and the wheels run freely. Cover is not included.',
+ 30.00, NULL, NOW() - INTERVAL 2 DAY, NOW() + INTERVAL 5 DAY, 13),
+(33, 'Toys and Games', 'Catan with Seafarers Expansion', 'good',
+ 'Base game plus the Seafarers expansion, both complete against their component lists. Cards have been sleeved since new and show no edge wear. Boxes have light shelf rubbing at the corners. Both rule books are present.',
+ 20.00, NULL, NOW() - INTERVAL 1 DAY, NOW() + INTERVAL 6 DAY, 13),
+-- Auction 34: ended without attracting a single bid. Gives AuctionOutcome its
+-- no_bids status and listing.php its "ended with no bids" message.
+(34, 'Fashion', 'Vintage Harris Tweed Sports Jacket, Size 40', 'good',
+ 'Three button tweed jacket in a brown and green herringbone, woven in the Outer Hebrides. Lining is intact with no splits at the armholes. Leather buttons are all present. Slight shine on both elbows and a faint mark on the left cuff.',
+ 45.00, 80.00, NOW() - INTERVAL 20 DAY, NOW() - INTERVAL 6 DAY, 13);
 
 -- ---------------------------------------------------------------------------
 -- Auction images.
@@ -257,7 +325,54 @@ INSERT INTO Bid (bidId, createdAt, amount, buyerId, auctionId) VALUES
 (70, NOW() - INTERVAL 9 DAY,  620.00,  8, 20),
 (71, NOW() - INTERVAL 7 DAY,  700.00,  4, 20),
 (72, NOW() - INTERVAL 4 DAY,  810.00,  9, 20),
-(73, NOW() - INTERVAL 1 DAY,  880.00,  8, 20);
+(73, NOW() - INTERVAL 1 DAY,  880.00,  8, 20),
+-- auction 21, ended, user 9 wins at 95.00 (reserve 90.00 met)
+(74,  NOW() - INTERVAL 58 DAY,  65.00,  4, 21),
+(75,  NOW() - INTERVAL 54 DAY,  78.00,  8, 21),
+(76,  NOW() - INTERVAL 48 DAY,  95.00,  9, 21),
+-- auction 22, ended, user 8 wins at 66.00 (no reserve)
+(77,  NOW() - INTERVAL 53 DAY,  45.00,  8, 22),
+(78,  NOW() - INTERVAL 50 DAY,  58.00,  4, 22),
+(79,  NOW() - INTERVAL 43 DAY,  66.00,  8, 22),
+-- auction 23, ended, user 9 wins at 112.00 (reserve 100.00 met)
+(80,  NOW() - INTERVAL 48 DAY,  75.00,  9, 23),
+(81,  NOW() - INTERVAL 44 DAY,  90.00,  4, 23),
+(82,  NOW() - INTERVAL 37 DAY, 112.00,  9, 23),
+-- auction 24, ended, user 12 wins at 445.00 (reserve 420.00 met)
+(83,  NOW() - INTERVAL 43 DAY, 320.00, 12, 24),
+(84,  NOW() - INTERVAL 38 DAY, 380.00,  7, 24),
+(85,  NOW() - INTERVAL 32 DAY, 445.00, 12, 24),
+-- auction 25, ended, user 4 wins at 95.00 (no reserve). Left unreviewed.
+(86,  NOW() - INTERVAL 38 DAY,  85.00,  9, 25),
+(87,  NOW() - INTERVAL 27 DAY,  95.00,  4, 25),
+-- auction 26, ended, user 12 wins at 210.00 (reserve 200.00 met)
+(88,  NOW() - INTERVAL 56 DAY, 160.00,  5, 26),
+(89,  NOW() - INTERVAL 50 DAY, 185.00, 10, 26),
+(90,  NOW() - INTERVAL 44 DAY, 210.00, 12, 26),
+-- auction 27, ended, user 10 wins at 220.00 (no reserve)
+(91,  NOW() - INTERVAL 50 DAY, 190.00, 10, 27),
+(92,  NOW() - INTERVAL 45 DAY, 205.00,  5, 27),
+(93,  NOW() - INTERVAL 40 DAY, 220.00, 10, 27),
+-- auction 28, ended, user 12 wins at 60.00 (reserve 55.00 met)
+(94,  NOW() - INTERVAL 46 DAY,  44.00, 12, 28),
+(95,  NOW() - INTERVAL 40 DAY,  52.00,  5, 28),
+(96,  NOW() - INTERVAL 35 DAY,  60.00, 12, 28),
+-- auction 29, ended, user 6 wins at 395.00 (reserve 380.00 met)
+(97,  NOW() - INTERVAL 42 DAY, 320.00,  6, 29),
+(98,  NOW() - INTERVAL 36 DAY, 360.00,  7, 29),
+(99,  NOW() - INTERVAL 30 DAY, 395.00,  6, 29),
+-- auction 30, ended, user 6 wins at 34.00 (no reserve)
+(100, NOW() - INTERVAL 36 DAY,  28.00,  7, 30),
+(101, NOW() - INTERVAL 26 DAY,  34.00,  6, 30),
+-- auction 31, ended, user 12 wins at 255.00 (reserve 240.00 met)
+(102, NOW() - INTERVAL 34 DAY, 195.00, 12, 31),
+(103, NOW() - INTERVAL 30 DAY, 230.00,  7, 31),
+(104, NOW() - INTERVAL 24 DAY, 255.00, 12, 31),
+-- auction 32, open, new seller
+(105, NOW() - INTERVAL 1 DAY,   34.00, 10, 32),
+(106, NOW() - INTERVAL 6 HOUR,  40.00, 12, 32),
+-- auction 33, open, new seller
+(107, NOW() - INTERVAL 20 HOUR, 24.00,  9, 33);
 
 -- ---------------------------------------------------------------------------
 -- Watchlists (E5). Some watchers have bid, some are only watching.
@@ -272,7 +387,8 @@ INSERT INTO AuctionWatchlist (userId, auctionId) VALUES
 (9,12),(9,18),(9,20),
 (10,10),(10,15),(10,19),
 (11,17),(11,18),
-(12,8),(12,10),(12,16);
+(12,8),(12,10),(12,16),
+(9,33),(10,32),(12,32);
 
 -- ---------------------------------------------------------------------------
 -- Notifications (cap 4 outcome confirmations, E5 outbid alerts).
@@ -393,3 +509,48 @@ INSERT INTO Notification (notificationId, notificationType, notificationTitle, n
  'You have been outbid on Rolleiflex 2.8F Twin Lens Reflex Camera',
  'Your bid of 810.00 on Rolleiflex 2.8F Twin Lens Reflex Camera has been beaten. The highest bid is now 880.00. Place a higher bid before the auction ends.',
  NOW() - INTERVAL 1 DAY,  NOW() - INTERVAL 1 DAY,  NULL,                    9,  NULL, 72);
+
+-- ---------------------------------------------------------------------------
+-- Reviews (E1-4). One review per auction, written by the buyer who won it.
+--
+-- Only auctions that ended with their reserve met appear here, so every row
+-- satisfies the eligibility rule: the author is the winning bidder of a
+-- closed sale. createdAt always falls after the auction end date.
+--
+-- comment is NULL on reviews 4, 8 and 11 to exercise score-only reviews.
+-- Scores 1 through 5 are all represented so the average and the count differ
+-- noticeably between sellers:
+--   seller 1  4.60 from 5    seller 3  5.00 from 2
+--   seller 2  2.00 from 4    seller 11 3.00 from 1
+-- Auctions 3, 5 and 25 are sales with no review, so their winners can write
+-- one during a demonstration.
+-- ---------------------------------------------------------------------------
+INSERT INTO Review (reviewId, comment, score, createdAt, auctionId, authorId) VALUES
+-- seller 1, alice_mercer
+(1,  'Camera arrived two days after the auction closed, packed in a box with far more padding than it needed. Condition matched the description exactly, including the dent on the baseplate. Would buy from this seller again.',
+ 5, NOW() - INTERVAL 5 DAY,  1,  4),
+(2,  'Honest description and quick dispatch. The meter was accurate straight out of the box.',
+ 5, NOW() - INTERVAL 43 DAY, 21, 9),
+(3,  'Good camera for the money. The bellows test the seller described had clearly been done. Packaging was a little thin for something this fragile, but it survived.',
+ 4, NOW() - INTERVAL 38 DAY, 22, 8),
+(4,  NULL,
+ 5, NOW() - INTERVAL 33 DAY, 23, 9),
+(5,  'Bike was exactly as listed and the fold is as tight as promised. Took a week to post, which is longer than I expected, but the seller answered every question before that.',
+ 4, NOW() - INTERVAL 28 DAY, 24, 12),
+-- seller 2, ben_koch
+(6,  'Laptop works but the battery lasts nowhere near the six hours in the listing. Closer to three under light use. Seller stopped replying once it had shipped.',
+ 2, NOW() - INTERVAL 3 DAY,  2,  5),
+(7,  'Monitor had a scratch on the panel that was not mentioned anywhere in the description. Still usable, but I would not have bid as much had I known.',
+ 2, NOW() - INTERVAL 40 DAY, 26, 12),
+(8,  NULL,
+ 3, NOW() - INTERVAL 36 DAY, 27, 10),
+(9,  'Listing said quiet click and both side buttons work. One side button does not register at all and the scroll wheel slips under load. Took eleven days to arrive with no tracking and no reply to two messages. Not what was advertised.',
+ 1, NOW() - INTERVAL 31 DAY, 28, 12),
+-- seller 3, cara_whitfield
+(10, 'Piano was double boxed and arrived in perfect order. The seller included the pedal and the music rest as described and sent tracking the same evening.',
+ 5, NOW() - INTERVAL 26 DAY, 29, 6),
+(11, NULL,
+ 5, NOW() - INTERVAL 22 DAY, 30, 6),
+-- seller 11, kira_sandoval
+(12, 'Chairs are solid and the repaired spindle is exactly where the listing said it was. Collection was straightforward. Two of the seats are noticeably darker than the photos suggest.',
+ 3, NOW() - INTERVAL 20 DAY, 31, 12);

@@ -83,7 +83,7 @@ function thumbnail_html($thumb_path, $attributes, $alt = '')
 // print_listing_li:
 // This function prints an HTML <li> element containing an auction listing
 // (used by the "list" view). $category, $peer_bids and $thumb_path are optional.
-function print_listing_li($item_id, $title, $desc, $price, $num_bids, $end_time, $category, $peer_bids = null, $thumb_path = null)
+function print_listing_li($item_id, $title, $desc, $price, $num_bids, $end_time, $category, $peer_bids = null, $thumb_path = null, $status_badge = '')
 {
     list($desc_shortened, $bids_text, $time_remaining) =
         listing_summary($desc, $num_bids, $end_time, 250);
@@ -104,7 +104,7 @@ function print_listing_li($item_id, $title, $desc, $price, $num_bids, $end_time,
     echo ('
     <li class="list-group-item d-flex justify-content-between">
     <div>' . $thumbnail . '</div>
-    <div class="p-2 mr-5 flex-grow-1"><h5><a href="listing.php?item_id=' . (int) $item_id . '">' . h($title) . '</a>' . $category_badge . $peer_badge . '</h5>' . h($desc_shortened) . '</div>
+    <div class="p-2 mr-5 flex-grow-1"><h5><a href="listing.php?item_id=' . (int) $item_id . '">' . h($title) . '</a>' . $category_badge . $peer_badge . $status_badge . '</h5>' . h($desc_shortened) . '</div>
     <div class="text-center text-nowrap"><span style="font-size: 1.5em">£' . number_format($price, 2) . '</span><br/>' . $bids_text . '<br/>' . $time_remaining . '</div>
   </li>');
 }
@@ -146,7 +146,7 @@ function print_listings(array $rows)
     <?php
     foreach ($rows as $row) {
         $end_date = new DateTime($row['endDate']);
-        print_listing_li($row['auctionId'], $row['title'], $row['itemDescription'], $row['currentPrice'], $row['numBids'], $end_date, $row['category'], $row['peerCount'] ?? null, $row['thumbPath'] ?? null);
+        print_listing_li($row['auctionId'], $row['title'], $row['itemDescription'], $row['currentPrice'], $row['numBids'], $end_date, $row['category'], $row['peerCount'] ?? null, $row['thumbPath'] ?? null, $row['statusBadge'] ?? '');
     }
     ?>
     </ul>

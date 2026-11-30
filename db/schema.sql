@@ -69,6 +69,21 @@ CREATE TABLE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE
+    Review (
+        reviewId INT NOT NULL AUTO_INCREMENT,
+        comment TEXT,
+        score INT NOT NULL,
+        createdAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        auctionId INT NOT NULL,
+        authorId INT NOT NULL,
+        PRIMARY KEY (reviewId),
+        CONSTRAINT chk_score_range CHECK (score BETWEEN 1 AND 5), -- score is given between 1 and 5
+        UNIQUE KEY uq_review_auction (auctionId), -- candidate key since each auction can only have one review
+        CONSTRAINT fk_review_auction FOREIGN KEY (auctionId) REFERENCES Auction (auctionId) ON DELETE CASCADE, -- a review cannot reference a deleted auction
+        CONSTRAINT fk_review_author FOREIGN KEY (authorId) REFERENCES User (userId) ON DELETE CASCADE -- a review without author cannot exist
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE
     Bid (
         bidId INT NOT NULL AUTO_INCREMENT,
         createdAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -86,7 +101,7 @@ CREATE TABLE
 CREATE TABLE
     Notification (
         notificationId INT NOT NULL AUTO_INCREMENT,
-        notificationType ENUM ('sold', 'bought', 'outbid', 'bid_update') NOT NULL,
+        notificationType ENUM ('sold', 'bought', 'outbid', 'bid_update', 'unsold') NOT NULL,
         notificationTitle VARCHAR(80) NOT NULL, -- a title should be no longer than 80 chars
         notificationMessage TEXT NOT NULL,
         createdAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -111,3 +126,23 @@ CREATE TABLE
         CONSTRAINT fk_notification_auction FOREIGN KEY (auctionId) REFERENCES Auction (auctionId) ON DELETE CASCADE, -- no notifications for deleted auction
         CONSTRAINT fk_notification_bid FOREIGN KEY (bidId) REFERENCES Bid (bidId) ON DELETE CASCADE -- no notifications for deleted bid
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE VIEW AuctionOutcome AS
+SELECT
+    a.auctionId,
+    wb.buyerId AS winnerId,
+    wb.amount AS winningAmount,
+    CASE
+        WHEN wb.bidId IS NULL THEN 'no_bids'
+        WHEN a.reservePrice > wb.amount THEN 'reserve_not_met'
+        ELSE 'sold'
+    END AS auctionStatus
+FROM Auction a
+LEFT JOIN Bid wb ON wb.bidId = (
+    SELECT b2.bidId
+    FROM Bid b2
+    WHERE b2.auctionId = a.auctionId
+    ORDER BY amount DESC, bidId DESC
+    LIMIT 1
+)
+WHERE endDate <= NOW();
