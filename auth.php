@@ -13,7 +13,7 @@ function is_logged_in()
 function current_user()
 {
     if (is_logged_in()) {
-        return ['userId' => $_SESSION['userId'], 'username' => $_SESSION['username'], 'isSeller' => $_SESSION['isSeller'], 'isBuyer' => $_SESSION['isBuyer']];
+        return ['userId' => $_SESSION['userId'], 'username' => $_SESSION['username'], 'isSeller' => $_SESSION['isSeller'], 'isBuyer' => $_SESSION['isBuyer'], 'isAdmin' => $_SESSION['isAdmin']];
     } else {
         return null;
     }
@@ -27,6 +27,11 @@ function is_seller()
 function is_buyer()
 {
     return is_logged_in() && !empty($_SESSION['isBuyer']);
+}
+
+function is_admin()
+{
+    return is_logged_in() && !empty($_SESSION['isAdmin']);
 }
 
 function require_login()
@@ -53,6 +58,16 @@ function require_buyer()
     require_login();
     if (!is_buyer()) {
         $_SESSION['flash'] = 'A buyer account is required for this.';
+        header('Location: browse.php');
+        exit;
+    }
+}
+
+function require_admin()
+{
+    require_login();
+    if (!is_admin()) {
+        $_SESSION['flash'] = 'An admin account is required for this.';
         header('Location: browse.php');
         exit;
     }
