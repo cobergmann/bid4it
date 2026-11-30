@@ -461,9 +461,10 @@ the seed admin carries `isAdmin` alone, with `isSeller` and `isBuyer` both
 false, so the existing role guards already keep it out of bidding, selling,
 reviews and the watchlist without any extra checks.
 
-The console lists every user and every auction, and can delete either. Both
-deletions are a single statement, because the foreign keys in `schema.sql` do
-the rest:
+The console opens with four totals — users, auctions, bids and reviews — read
+in one round trip by a `SELECT` of four scalar subqueries. Below them it lists
+every user and every auction, and can delete either. Both deletions are a
+single statement, because the foreign keys in `schema.sql` do the rest:
 
 | Deleting | Cascades to | Left behind |
 |---|---|---|
