@@ -513,6 +513,7 @@ there is one place to change a port or a password.
 | `DB_PASS` | `bid4it` | Local development only |
 | `DB_ROOT_PASS` | `bid4it-root` | Local development only. Administrative access in phpMyAdmin |
 | `PMA_PORT` | `8081` | phpMyAdmin. Kept off 8080, which the PHP server uses |
+| `BASE_URL` | `http://localhost:8080` | Where the site is reachable. Only used to build links in notification emails. A `config.ini` created before this key existed falls back to the default |
 
 The file is read by GNU make and by PHP's `parse_ini_file`, which constrains
 its format: flat keys only, no `[sections]`, no quotes, and **no comments** —
