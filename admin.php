@@ -127,15 +127,16 @@ $stmt->execute();
 $auctions = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
 // 3. Site statistics
-// TODO 5: one row of totals. Something like
-//   SELECT (SELECT COUNT(*) FROM User) AS numUsers, ...
-// or a handful of small queries if that reads more clearly.
-$stats = [
-    'numUsers' => 0,
-    'numAuctions' => 0,
-    'numBids' => 0,
-    'numReviews' => 0,
-];
+$query = <<<SQL
+    SELECT
+        (SELECT COUNT(*) FROM User) AS Users,
+        (SELECT COUNT(*) FROM Auction) AS Auctions,
+        (SELECT COUNT(*) FROM Bid) AS Bids,
+        (SELECT COUNT(*) FROM Review) AS Reviews
+    SQL;
+$stmt = $pdo->prepare($query);
+$stmt->execute();
+$stats = $stmt->fetch(PDO::FETCH_ASSOC);
 
 include_once __DIR__ . '/header.php';
 ?>
