@@ -15,7 +15,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $token = $_POST['token'] ?? '';
 
     if (!is_string($token) ||
-        !hash_equals($_SESSION['admin_token'], $token)) {
+            !hash_equals($_SESSION['admin_token'], $token)) {
         http_response_code(403);
         exit('Invalid request.');
     }
@@ -26,10 +26,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $userId = filter_var($_POST['userId'] ?? null, FILTER_VALIDATE_INT);
 
         if ($userId && $userId > 0 && $userId !== (int) $_SESSION['userId']) {
-            // TODO 1: delete the user.
-            // One DELETE on User is enough - the foreign keys in schema.sql
-            // clear up Bid, Review, Notification and AuctionWatchlist, and set
-            // Auction.sellerId to NULL. Say so in the report.
+            // deleting the user will clear up Bid, Review, Notification and AuctionWatchlist
+            // for sellers it will end the auction by setting the sellerId to NULL
+            $query = <<<SQL
+                DELETE FROM User
+                WHERE userId = ? AND isAdmin = FALSE -- admin management is an operator task
+                SQL;
+            $stmt = $pdo->prepare($query);
+            $stmt->execute([$userId]);
+            if ($stmt->rowCount() === 1) {
+                $_SESSION['flash'] = 'User has been deleted successfully.';
+            } else {
+                $_SESSION['flash'] = 'User could not be deleted.';
+                $_SESSION['flash_type'] = 'danger';
+            }
+        } else {
+            $_SESSION['flash'] = 'Invalid request.';
+            $_SESSION['flash_type'] = 'danger';
         }
     }
 
@@ -37,9 +50,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $auctionId = filter_var($_POST['auctionId'] ?? null, FILTER_VALIDATE_INT);
 
         if ($auctionId && $auctionId > 0) {
-            // TODO 2: delete the auction.
-            // Again one DELETE - AuctionImage, Bid, Review, AuctionWatchlist
-            // and Notification all cascade from Auction.
+            // deleting the auction will also remove AuctionImage, Bid, Review, AuctionWatchlist and Notifications
+            $query = <<<SQL
+                DELETE FROM Auction
+                WHERE auctionId = ?
+                SQL;
+            $stmt = $pdo->prepare($query);
+            $stmt->execute([$auctionId]);
+            if ($stmt->rowCount() === 1) {
+                $_SESSION['flash'] = 'Auction has been deleted successfully.';
+            } else {
+                $_SESSION['flash'] = 'Auction could not be deleted.';
+                $_SESSION['flash_type'] = 'danger';
+            }
+        } else {
+            $_SESSION['flash'] = 'Invalid request.';
+            $_SESSION['flash_type'] = 'danger';
         }
     }
 
@@ -49,15 +75,56 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 // 1. Users, with enough context for the admin to know what a deletion destroys
-// TODO 3: select userId, username, email, the three role flags, and counts of
-// the user's auctions and bids. LEFT JOINs with COUNT(DISTINCT ...), or two
-// scalar subqueries, both work - whichever you can explain.
-$users = [];
+$query = <<<SQL
+    SELECT
+        u.userId,
+        u.username,
+        u.email,
+        u.isSeller,
+        u.isBuyer,
+        u.isAdmin,
+        COALESCE(asum.numAuctions, 0) AS numAuctions,
+        COALESCE(bs.numBids, 0) AS numBids
+    FROM User u
+    LEFT JOIN (
+        SELECT a.sellerId, COUNT(*) AS numAuctions
+        FROM Auction a
+        GROUP BY a.sellerId
+    ) asum ON asum.sellerId = u.userId
+    LEFT JOIN (
+        SELECT b.buyerId, COUNT(*) AS numBids
+        FROM Bid b
+        GROUP BY b.buyerId
+    ) bs ON bs.buyerId = u.userId
+    ORDER BY u.userId
+    SQL;
+$stmt = $pdo->prepare($query);
+$stmt->execute();
+$users = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
 // 2. Auctions, newest first
-// TODO 4: select auctionId, title, category, endDate, the seller's username
-// (JOIN User, but LEFT JOIN - sellerId is nullable) and the number of bids.
-$auctions = [];
+$query = <<<SQL
+    SELECT
+        a.auctionId,
+        a.title,
+        a.category,
+        a.endDate,
+        u.username AS sellerName,
+        COALESCE(COUNT(b.bidId),0) AS numBids,
+        CASE
+            WHEN ao.auctionStatus IS NULL THEN 'Running'
+            ELSE 'Closed'
+        END AS auctionStatus
+    FROM Auction a
+    LEFT JOIN Bid b ON b.auctionId = a.auctionId
+    LEFT JOIN User u ON u.userId = a.sellerId
+    LEFT JOIN AuctionOutcome ao ON ao.auctionId = a.auctionId
+    GROUP BY a.auctionId
+    ORDER BY a.endDate DESC
+    SQL;
+$stmt = $pdo->prepare($query);
+$stmt->execute();
+$auctions = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
 // 3. Site statistics
 // TODO 5: one row of totals. Something like
@@ -119,9 +186,15 @@ include_once __DIR__ . '/header.php';
                         <td><?php echo h($user['username']); ?></td>
                         <td><?php echo h($user['email']); ?></td>
                         <td>
-                            <!-- TODO 6: print the roles this user holds, from
-                                 isSeller, isBuyer and isAdmin. A badge each,
-                                 like the Unread badge in notifications.php. -->
+                            <?php if ($user['isSeller']): ?>
+                                <span class="badge badge-primary">Seller</span>
+                            <?php endif; ?>
+                            <?php if ($user['isBuyer']): ?>
+                                <span class="badge badge-primary">Buyer</span>
+                            <?php endif; ?>
+                            <?php if ($user['isAdmin']): ?>
+                                <span class="badge badge-secondary">Admin</span>
+                            <?php endif; ?>
                         </td>
                         <td><?php echo (int) $user['numAuctions']; ?></td>
                         <td><?php echo (int) $user['numBids']; ?></td>
@@ -160,6 +233,7 @@ include_once __DIR__ . '/header.php';
                 <th>Category</th>
                 <th>Seller</th>
                 <th>Ends</th>
+                <th>Status</th>
                 <th>Bids</th>
                 <th></th>
             </tr>
@@ -168,7 +242,7 @@ include_once __DIR__ . '/header.php';
         <tbody>
             <?php if (empty($auctions)): ?>
                 <tr>
-                    <td colspan="7" class="text-muted">No auctions found.</td>
+                    <td colspan="8" class="text-muted">No auctions found.</td>
                 </tr>
             <?php else: ?>
                 <?php foreach ($auctions as $auction): ?>
@@ -187,6 +261,14 @@ include_once __DIR__ . '/header.php';
                                 : h($auction['sellerName']); ?>
                         </td>
                         <td><?php echo date('j M Y H:i', strtotime($auction['endDate'])); ?></td>
+                        <td>
+                            <?php // 'Running' or 'Closed', decided by the AuctionOutcome view ?>
+                            <span class="badge badge-<?php echo $auction['auctionStatus'] === 'Running'
+            ? 'success'
+            : 'secondary'; ?>">
+                                <?php echo h($auction['auctionStatus']); ?>
+                            </span>
+                        </td>
                         <td><?php echo (int) $auction['numBids']; ?></td>
                         <td class="text-right">
                             <form method="POST" action="admin.php"

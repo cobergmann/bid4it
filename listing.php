@@ -84,7 +84,8 @@ $image_paths = $stmt->fetchAll(PDO::FETCH_COLUMN);
 $now = new DateTime();
 $outcome = '';
 $review_mode = '';
-if ($now > $end_time) {
+$has_ended = $now > $end_time || $auction_status === 'seller_deleted';
+if ($has_ended) {
     if ($auction_status === 'sold') {
         $outcome = 'This auction was won by ' . $auction['winnerName']
             . ' for £' . number_format($auction['winningAmount'], 2) . '.';
@@ -92,6 +93,8 @@ if ($now > $end_time) {
         $outcome = 'This auction ended without meeting the reserve price, so the item was not sold.';
     } elseif ($auction_status === 'no_bids') {
         $outcome = 'This auction ended with no bids.';
+    } elseif ($auction_status === 'seller_deleted') {
+        $outcome = 'The seller for this auction has been removed.';
     }
     // Which review block the template should render for a completed sale.
     if ($auction_status === 'sold') {
@@ -107,7 +110,7 @@ if ($now > $end_time) {
 
 // Calculate time to auction end:
 $time_remaining = '';
-if ($now < $end_time) {
+if (!$has_ended) {
     $time_to_end = date_diff($now, $end_time);
     $time_remaining = ' (in ' . display_time_remaining($time_to_end) . ')';
 }
@@ -139,7 +142,7 @@ if (is_buyer()) {
 <?php
 /* The following watchlist functionality uses JavaScript, but could
    just as easily use PHP as in other places in the code */
-if ($now < $end_time && is_buyer()):
+if (!$has_ended):
     ?>
     <div id="watch_nowatch" <?php if ($has_session && $watching) echo ('style="display: none"'); ?> >
       <button type="button" class="btn btn-outline-secondary btn-sm" onclick="addToWatchlist()">+ Add to watchlist</button>
@@ -283,12 +286,16 @@ echo thumbnail_html(
     <?php endif; ?>
 
     <p>
-<?php if ($now > $end_time): ?>
+<?php if ($has_ended): ?>
 
-
+    <?php if ($auction_status === 'seller_deleted'): ?>
+     <?php // endDate is still in the future here, so printing it would mislead ?>
+     <?php echo h($outcome); ?></p>
+    <?php else: ?>
      This auction ended <?php echo (date_format($end_time, 'j M H:i')) ?>
      <!-- Result of the auction printed here -->
       <br><?php echo h($outcome); ?></p>
+    <?php endif; ?>
 
     <?php
     // Retrieve any error from add_review.php, then clear it so it shows once

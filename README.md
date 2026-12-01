@@ -162,7 +162,8 @@ Database transactions help prevent conflicting bids.
 `mybids.php` displays auctions a buyer has bid on, including:
 - Their highest bid and the current highest bid
 - Whether they are the highest bidder or have been outbid
-- Whether the auction has ended
+- Whether the auction has ended, which includes an auction closed early
+  because its seller's account was deleted
 
 ---
 
@@ -200,11 +201,22 @@ of an average over nothing.
 
 ### The AuctionOutcome view
 
-`db/schema.sql` defines `AuctionOutcome`: one row per ended auction, carrying
-`winnerId`, `winningAmount` and `auctionStatus`, which is `sold`,
-`reserve_not_met` or `no_bids`. It is the single definition of how an auction
-concluded. `listing.php` reads it for the outcome line and `add_review.php` for
-eligibility, so the reserve rule is not restated in PHP.
+`db/schema.sql` defines `AuctionOutcome`: one row per closed auction, carrying
+`winnerId`, `winningAmount` and `auctionStatus`. An auction is closed when its
+`endDate` has passed **or** its `sellerId` is `NULL`, which is what the
+`ON DELETE SET NULL` on `Auction.sellerId` leaves behind when an administrator
+deletes a seller. The status is `sold`, `reserve_not_met`, `no_bids`, or
+`seller_deleted` for an auction cut short that way.
+
+The `endDate > NOW()` test comes first in the `CASE` on purpose. Only an
+auction that had not yet reached its end time can be `seller_deleted`, so
+deleting a seller never rewrites the outcome of a sale they already completed
+— their past winners keep their result and their right to review.
+
+Membership in the view is therefore the single definition of "closed", and
+four pages consume it rather than restating the rule: `listing.php` for the
+outcome line, `add_review.php` for review eligibility, `mybids.php` for the
+"Auction ended" badge, and `admin.php` for the Status column.
 
 ## Email notifications
 
@@ -438,6 +450,41 @@ AJAX, because they change a row the server has to remember.
 
 **Images cannot be uploaded yet.** They reach the database through `seed.sql`
 only, so an auction created through the site will show the placeholder.
+
+## Admin console
+
+`admin.php` is the one page an administrator has that other roles do not. It is
+guarded by `require_admin()`, exactly as `mylistings.php` is guarded by
+`require_seller()`, and a link to it appears in the navbar only when
+`is_admin()` is true. Administrators are ordinary users elsewhere on the site:
+the seed admin carries `isAdmin` alone, with `isSeller` and `isBuyer` both
+false, so the existing role guards already keep it out of bidding, selling,
+reviews and the watchlist without any extra checks.
+
+The console lists every user and every auction, and can delete either. Both
+deletions are a single statement, because the foreign keys in `schema.sql` do
+the rest:
+
+| Deleting | Cascades to | Left behind |
+|---|---|---|
+| a user | their `Bid`, `Review`, `Notification` and `AuctionWatchlist` rows | their auctions, with `sellerId` set to `NULL` |
+| an auction | its `AuctionImage`, `Bid`, `Review`, `AuctionWatchlist` and `Notification` rows | nothing |
+
+Deleting a seller therefore does not delete what they were selling. It closes
+those auctions instead — the Status column shows them flipping from Running to
+Closed, and the listing page reports that the seller has been removed rather
+than claiming the auction ran to term.
+
+Two rules are enforced in SQL rather than in the markup, so a hand-made POST
+cannot get around them. `DELETE FROM User ... AND isAdmin = FALSE` means an
+administrator cannot delete another administrator, and since there is no way to
+create one through the site, that is what stops the console from being locked
+shut for good. The handler also refuses to delete the signed-in account.
+
+Deletions are `POST`s carrying a one-shot token, the same protection
+`notifications.php` uses, so no link or page refresh can trigger one. Each
+outcome sets a flash: `rowCount()` decides whether the message is a confirmation
+or a failure, and `flash_type` picks the alert colour.
 
 ## Running without Docker (XAMPP, MAMP, or a marker's machine)
 
