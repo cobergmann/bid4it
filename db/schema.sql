@@ -130,7 +130,10 @@ CREATE TABLE
 CREATE VIEW AuctionOutcome AS
 SELECT
     a.auctionId,
-    wb.buyerId AS winnerId,
+    CASE
+        WHEN a.reservePrice > wb.amount THEN NULL
+        ELSE wb.buyerId
+    END AS winnerId,
     wb.amount AS winningAmount,
     CASE
         WHEN wb.bidId IS NULL THEN 'no_bids'
