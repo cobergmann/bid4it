@@ -98,17 +98,24 @@ if (is_seller()) {
       <a class=\"nav-link btn border-light\" href=\"create_auction.php\">+ Create auction</a>
     </li>");
 }
+if (is_admin()) {
+    echo ("
+\t<li class=\"nav-item mx-1\">
+      <a class=\"nav-link\" href=\"admin.php\">Admin Console</a>
+    </li>");
+}
 ?>
   </ul>
 </nav>
 
 <?php
 if (isset($_SESSION['flash'])) {
+    $type = $_SESSION['flash_type'] ?? 'success';
     echo '<div class="container my-3">'
-        . '<div class="alert alert-success" role="alert">'
+        . '<div class="alert alert-' . $type . '" role="alert">'
         . htmlspecialchars($_SESSION['flash'])
         . '</div></div>';
-    unset($_SESSION['flash']);  // only show this once after registration
+    unset($_SESSION['flash'], $_SESSION['flash_type']);
 }
 ?>
 

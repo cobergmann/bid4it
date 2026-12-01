@@ -58,16 +58,19 @@ Emails are not delivered to real inboxes. Mailpit is used for local testing.
 
 ## Sessions and authentication
 
-`auth.php` starts the session and provides four predicates — `is_logged_in()`,
-`current_user()`, `is_seller()` and `is_buyer()` — and three guards:
-`require_login()`, `require_seller()` and `require_buyer()`. `header.php`
-includes it, so any page with the header can call the predicates.
+`auth.php` starts the session and provides five predicates — `is_logged_in()`,
+`current_user()`, `is_seller()`, `is_buyer()` and `is_admin()` — and four
+guards: `require_login()`, `require_seller()`, `require_buyer()` and
+`require_admin()`. `header.php` includes it, so any page with the header can
+call the predicates.
 
-The session holds `userId`, `username`, `isSeller` and `isBuyer`. A user can be
-both a seller and a buyer, so roles are two separate flags rather than one
-account type. It also carries `flash`, a one-shot notice that `header.php`
-prints as an alert and then clears, so a message survives a redirect but is
-gone on the page after.
+The session holds `userId`, `username`, `isSeller`, `isBuyer` and `isAdmin`. A
+user can be both a seller and a buyer, so roles are separate flags rather than
+one account type. An administrator is neither: the account carries `isAdmin`
+alone, which is what keeps `require_seller()` and `require_buyer()` rejecting
+it everywhere without any extra checks. It also carries `flash`, a one-shot
+notice that `header.php` prints as an alert and then clears, so a message
+survives a redirect but is gone on the page after.
 
 Access control lives in the guards, not in the navigation. `header.php` only
 hides links a user has no use for; the guards are what make a page
@@ -75,9 +78,9 @@ unreachable. Each one redirects and then calls `exit`, and **the `exit` is the
 part that matters** — `header('Location: ...')` alone does not stop the
 script, so the page body still renders and is still sent. `require_login()`
 sets a flash and redirects to `index.php`, where the login modal lives; the
-two role guards redirect to `browse.php`. Both role guards call
-`require_login()` first, so a logged-out visitor is asked to log in rather
-than told they hold the wrong kind of account.
+three role guards redirect to `browse.php`. All three call `require_login()`
+first, so a logged-out visitor is asked to log in rather than told they hold
+the wrong kind of account.
 
 A guard must run **before** `include_once 'header.php'`, because that file
 prints the doctype and no redirect is possible once any output has been sent.
@@ -159,7 +162,8 @@ Database transactions help prevent conflicting bids.
 `mybids.php` displays auctions a buyer has bid on, including:
 - Their highest bid and the current highest bid
 - Whether they are the highest bidder or have been outbid
-- Whether the auction has ended
+- Whether the auction has ended, which includes an auction closed early
+  because its seller's account was deleted
 
 ---
 
@@ -203,11 +207,22 @@ of an average over nothing.
 
 ### The AuctionOutcome view
 
-`db/schema.sql` defines `AuctionOutcome`: one row per ended auction, carrying
-`winnerId`, `winningAmount` and `auctionStatus`, which is `sold`,
-`reserve_not_met` or `no_bids`. It is the single definition of how an auction
-concluded. `listing.php` reads it for the outcome line and `add_review.php` for
-eligibility, so the reserve rule is not restated in PHP.
+`db/schema.sql` defines `AuctionOutcome`: one row per closed auction, carrying
+`winnerId`, `winningAmount` and `auctionStatus`. An auction is closed when its
+`endDate` has passed **or** its `sellerId` is `NULL`, which is what the
+`ON DELETE SET NULL` on `Auction.sellerId` leaves behind when an administrator
+deletes a seller. The status is `sold`, `reserve_not_met`, `no_bids`, or
+`seller_deleted` for an auction cut short that way.
+
+The `endDate > NOW()` test comes first in the `CASE` on purpose. Only an
+auction that had not yet reached its end time can be `seller_deleted`, so
+deleting a seller never rewrites the outcome of a sale they already completed
+— their past winners keep their result and their right to review.
+
+Membership in the view is therefore the single definition of "closed", and
+four pages consume it rather than restating the rule: `listing.php` for the
+outcome line, `add_review.php` for review eligibility, `mybids.php` for the
+"Auction ended" badge, and `admin.php` for the Status column.
 
 ## Email notifications
 
@@ -445,6 +460,42 @@ AJAX, because they change a row the server has to remember.
 **Images cannot be uploaded yet.** They reach the database through `seed.sql`
 only, so an auction created through the site will show the placeholder.
 
+## Admin console
+
+`admin.php` is the one page an administrator has that other roles do not. It is
+guarded by `require_admin()`, exactly as `mylistings.php` is guarded by
+`require_seller()`, and a link to it appears in the navbar only when
+`is_admin()` is true. Administrators are ordinary users elsewhere on the site:
+the seed admin carries `isAdmin` alone, with `isSeller` and `isBuyer` both
+false, so the existing role guards already keep it out of bidding, selling,
+reviews and the watchlist without any extra checks.
+
+The console opens with four totals — users, auctions, bids and reviews — read
+in one round trip by a `SELECT` of four scalar subqueries. Below them it lists
+every user and every auction, and can delete either. Both deletions are a
+single statement, because the foreign keys in `schema.sql` do the rest:
+
+| Deleting | Cascades to | Left behind |
+|---|---|---|
+| a user | their `Bid`, `Review`, `Notification` and `AuctionWatchlist` rows | their auctions, with `sellerId` set to `NULL` |
+| an auction | its `AuctionImage`, `Bid`, `Review`, `AuctionWatchlist` and `Notification` rows | nothing |
+
+Deleting a seller therefore does not delete what they were selling. It closes
+those auctions instead — the Status column shows them flipping from Running to
+Closed, and the listing page reports that the seller has been removed rather
+than claiming the auction ran to term.
+
+Two rules are enforced in SQL rather than in the markup, so a hand-made POST
+cannot get around them. `DELETE FROM User ... AND isAdmin = FALSE` means an
+administrator cannot delete another administrator, and since there is no way to
+create one through the site, that is what stops the console from being locked
+shut for good. The handler also refuses to delete the signed-in account.
+
+Deletions are `POST`s carrying a one-shot token, the same protection
+`notifications.php` uses, so no link or page refresh can trigger one. Each
+outcome sets a flash: `rowCount()` decides whether the message is a confirmation
+or a failure, and `flash_type` picks the alert colour.
+
 ## Running without Docker (XAMPP, MAMP, or a marker's machine)
 
 Docker is only this project's development convenience. **Nothing in the
@@ -535,14 +586,15 @@ http://localhost:8081 once the containers are up. Sign in as `bid4it` with
 
 ## Seed data
 
-`db/seed.sql` populates 13 users, 34 auctions spread across all twelve categories,
+`db/seed.sql` populates 14 users, 34 auctions spread across all twelve categories,
 107 bids, 33 watchlist entries, 25 notifications and 12 reviews. Every seed user
 has the password `password123`.
 
 All timestamps are relative to `NOW()`, so the data is demo-ready whenever it
 is loaded. The set deliberately includes:
 
-- sellers, buyers, and two users who are both
+- sellers, buyers, two users who are both, and one administrator who is
+  neither (`site_admin`)
 - fifteen ended auctions with a winner, one whose reserve was not met, and one
   that drew no bids, so all three `AuctionOutcome` states are present
 - two auctions ending within the hour, for demonstrating a live bid
