@@ -48,7 +48,7 @@ function process_ended_auction(PDO $pdo, int $auctionId)
 
         // 2. Auction outcome view
         $stmt = $pdo->prepare(
-            'SELECT auctionStatus, winnerId, winningAmount
+            'SELECT auctionStatus, highestBidderId, highestBid
              FROM AuctionOutcome
              WHERE auctionId = ?'
         );
@@ -71,7 +71,7 @@ function process_ended_auction(PDO $pdo, int $auctionId)
             ];
         } elseif ($outcome['auctionStatus'] === 'reserve_not_met') {
             // Reserve not met: notify seller and highest bidder
-            $price = number_format((float) $outcome['winningAmount'], 2);
+            $price = number_format((float) $outcome['highestBid'], 2);
 
             $notifications = [
                 [
@@ -82,14 +82,14 @@ function process_ended_auction(PDO $pdo, int $auctionId)
                 ],
                 [
                     'unsold',
-                    (int) $outcome['winnerId'],
+                    (int) $outcome['highestBidderId'],
                     'Auction ended without a sale',
                     "Your bid of £$price on \"$auctionTitle\" did not meet the reserve price. The item was not sold."
                 ]
             ];
         } else {
             // 4. Successful auction: notify buyer and seller
-            $price = number_format((float) $outcome['winningAmount'], 2);
+            $price = number_format((float) $outcome['highestBid'], 2);
 
             $reviewUrl = BASE_URL . "/listing.php?item_id=$auctionId";
 
@@ -102,7 +102,7 @@ function process_ended_auction(PDO $pdo, int $auctionId)
                 ],
                 [
                     'bought',
-                    (int) $outcome['winnerId'],
+                    (int) $outcome['highestBidderId'],
                     'You won an auction!',
                     "Congratulations! You won \"$auctionTitle\" for £$price.\n"
                         . "Please leave a review for the seller here: $reviewUrl"

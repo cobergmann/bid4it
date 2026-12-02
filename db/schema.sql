@@ -148,11 +148,8 @@ CREATE TABLE
 CREATE VIEW AuctionOutcome AS
 SELECT
     a.auctionId,
-    CASE
-        WHEN a.reservePrice > wb.amount THEN NULL
-        ELSE wb.buyerId
-    END AS winnerId,
-    wb.amount AS winningAmount,
+    wb.buyerId AS highestBidderId,
+    wb.amount AS highestBid,
     CASE
         WHEN a.endDate > NOW() THEN 'seller_deleted' -- see WHERE: deleted seller ends auction
         WHEN wb.bidId IS NULL THEN 'no_bids'
