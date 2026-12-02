@@ -104,6 +104,7 @@ include_once 'header.php';
                     <?php else: ?>
                         <span class="badge badge-warning">Outbid</span>
                     <?php endif; ?>
+                    <?php echo closing_soon_badge(new DateTime($auction['endDate'])); ?>
 
                     <div class="mt-3">
                         <p class="mb-1">
