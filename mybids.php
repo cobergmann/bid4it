@@ -9,34 +9,39 @@ require_once __DIR__ . '/utilities.php';
 $buyerId = $_SESSION['userId'];
 
 // Find the auctions this buyer has bid on
-$stmt = $pdo->prepare(
-    'SELECT
-        a.auctionId,
-        a.title,
-        a.endDate,
-        (a.startDate <= NOW() AND ao.auctionId IS NULL) AS isActive,
-        mine.myHighestBid,
-        overall.highestBid
+$query = <<<SQL
+    SELECT
+            a.auctionId,
+            a.title,
+            a.endDate,
+            mine.myHighestBid,
+            overall.highestBid,
+            COALESCE(ao.auctionStatus, 'isActive') AS auctionStatus,
+            ao.winnerId,
+            r.reviewId
 
-     FROM Auction a
+         FROM Auction a
 
-     JOIN (
-         SELECT auctionId, MAX(amount) AS myHighestBid
-         FROM Bid
-         WHERE buyerId = ?
-         GROUP BY auctionId
-     ) mine ON a.auctionId = mine.auctionId
+         JOIN (
+             SELECT auctionId, MAX(amount) AS myHighestBid
+             FROM Bid
+             WHERE buyerId = ?
+             GROUP BY auctionId
+         ) mine ON a.auctionId = mine.auctionId
 
-     JOIN (
-         SELECT auctionId, MAX(amount) AS highestBid
-         FROM Bid
-         GROUP BY auctionId
-     ) overall ON a.auctionId = overall.auctionId
+         JOIN (
+             SELECT auctionId, MAX(amount) AS highestBid
+             FROM Bid
+             GROUP BY auctionId
+         ) overall ON a.auctionId = overall.auctionId
 
-     LEFT JOIN AuctionOutcome ao ON ao.auctionId = a.auctionId
+         LEFT JOIN AuctionOutcome ao ON ao.auctionId = a.auctionId
 
-     ORDER BY a.endDate DESC'
-);
+         LEFT JOIN Review r ON r.auctionId = a.auctionId
+
+         ORDER BY a.endDate DESC
+    SQL;
+$stmt = $pdo->prepare($query);
 
 $stmt->execute([$buyerId]);
 $auctions = $stmt->fetchAll(PDO::FETCH_ASSOC);
@@ -60,10 +65,21 @@ include_once 'header.php';
         <?php foreach ($auctions as $auction): ?>
 
             <?php
-            $isActive = (bool) $auction['isActive'];
+            $isWinner = (int) $auction['winnerId'] === (int) $buyerId;
+            $hasReviewed = $isWinner && $auction['reviewId'];
 
             $isLeading =
                 $auction['myHighestBid'] == $auction['highestBid'];
+
+            // The link goes to the same place either way; only the wording
+            // and emphasis change for a win that has not been reviewed yet.
+            $promptReview = $isWinner && !$hasReviewed;
+
+            $buttonClass = $promptReview
+                ? 'btn btn-primary btn-sm'
+                : 'btn btn-outline-primary btn-sm';
+
+            $buttonLabel = $promptReview ? 'Give feedback' : 'View auction';
             ?>
 
             <div class="card mb-3">
@@ -75,7 +91,13 @@ include_once 'header.php';
                         </a>
                     </h5>
 
-                    <?php if (!$isActive): ?>
+                    <?php if ($auction['auctionStatus'] === 'sold'): ?>
+                        <?php if ($isWinner): ?>
+                            <span class="badge badge-success">Auction won</span>
+                        <?php else: ?>
+                            <span class="badge badge-warning">Auction lost</span>
+                        <?php endif; ?>
+                    <?php elseif ($auction['auctionStatus'] === 'reserve_not_met'): ?>
                         <span class="badge badge-secondary">Auction ended</span>
                     <?php elseif ($isLeading): ?>
                         <span class="badge badge-success">Highest bidder</span>
@@ -104,9 +126,9 @@ include_once 'header.php';
                         </p>
                     </div>
 
-                    <a class="btn btn-outline-primary btn-sm"
+                    <a class="<?php echo $buttonClass; ?>"
                        href="listing.php?item_id=<?php echo (int) $auction['auctionId']; ?>">
-                        View auction
+                        <?php echo $buttonLabel; ?>
                     </a>
 
                 </div>

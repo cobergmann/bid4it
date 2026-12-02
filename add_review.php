@@ -59,12 +59,13 @@ if (trim($_POST['comment'] ?? '') === '') {
 
 // 3. Insert the valid review
 $pdo->beginTransaction();
-$stmt = $pdo->prepare(
-    'INSERT INTO Review (comment, score, auctionId, authorId)
+$query = <<<SQL
+    INSERT INTO Review (comment, score, auctionId, authorId)
     SELECT ?, ?, ao.auctionId, ao.winnerId
     FROM AuctionOutcome ao
-    WHERE ao.auctionId = ? AND ao.auctionStatus = "sold" AND ao.winnerId = ?'
-);
+    WHERE ao.auctionId = ? AND ao.winnerId = ? -- losing auctions have winnerId NULL
+    SQL;
+$stmt = $pdo->prepare($query);
 
 try {
     $stmt->execute([
