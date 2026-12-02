@@ -408,6 +408,116 @@ to go and bid. A user with nothing in either section is told there is nothing
 to recommend. A section with no rows is left out altogether, rather than
 printing a heading above an empty list.
 
+## Browsing and search
+
+`browse.php` lets anyone search the auctions and re-arrange the results. Every
+option travels in the URL (`method="get"`) and every value is checked against a list of allowed
+values or replaced by a safe default before it touches SQL.
+
+- **Keyword.** The search is split into words, and every word has to appear somewhere in
+  the title or description. Characters `%`, `_` and `\` are escaped so they are searched for literally instead of
+  acting as `LIKE` wildcards.
+- **Category.** The dropdown comes from `get_categories()` in `utilities.php`. The list cannot drift from the schema, and the chosen value is only accepted if it is in the schema.
+- **Status.** Active, ended or both. An auction is active while its `endDate`
+  is in the future **and** it still has a seller, which is the same rule
+  `AuctionOutcome` uses for "closed", so an auction cut short by a deleted
+  seller is never shown as active.
+- **Sort.** Six orders: soonest expiry, price both ways, newly listed, most
+  bids and title. `ORDER BY` cannot take a `?` placeholder, so the user picks a
+  key from `$orderings` and only the matching hard-coded SQL fragment reaches
+  the query. Each order ends in `auctionId`, so ties come back in the same
+  order on every page.
+- **Layout.** List or grid. The List/Grid buttons submit the same form, so
+  switching view keeps the search.
+
+The conditions are collected in one `$where` array, with the user's values in
+a matching `$params` array. Both are used for a `COUNT(*)` for the number of results and pages, then the page of results itself. The current price and bid count come from a `LEFT JOIN` onto a derived table that groups
+`Bid` by auction. The price is derived rather than stored, so it can never disagree with the bids (3NF).
+
+Results are 10 per page. An out-of-range page number is clamped to the last page. The pagination links
+are built with `http_build_query`, so a keyword containing spaces or `&` does
+not break them.
+
+Results are printed with the listing helper functions in `utilities.php`. Both use
+`listing_summary()` which shortens the description, words the bid count and works out the time remaining, so the list and card layouts always agree. All user-supplied text goes through `h()`, a wrapper for
+`htmlspecialchars()`.
+
+## Item page
+
+`listing.php?item_id=N` shows a single auction. The id is cast to an integer,
+and an id that matches no auction gets a message and a link back to browse
+rather than a broken page.
+
+The main query joins `User` for the seller's name, derived bid
+information for the current price and bid count, and `AuctionOutcome` for the result of a closed auction. A second query lists the
+bids, joined to `User` for each bidder's name, highest first. A closed auction
+shows its outcome: who won and for how much, that the reserve was not met,
+that there were no bids, or that the seller has been removed.
+
+## My Listings
+
+`mylistings.php` shows a seller every auction they have created, split into
+**Active auctions** and **Ended auctions** with a count in each heading. It is
+guarded by `require_seller()`, so buyers are sent to browse and logged-out
+visitors are directed to the login page.
+
+One prepared query fetches the seller's auctions (`WHERE a.sellerId = ?`)
+with the same derived price, bid count and thumbnail as browse, plus the
+reserve price and an `isActive` flag computed in SQL as `endDate > NOW()`.
+Using the database clock keeps the split consistent with the browse status
+filter. Active auctions are listed soonest-ending first, ended ones most
+recently ended first. A seller with no auctions gets a link to create one
+instead of two empty sections.
+
+Rows are printed with the shared `print_listings()`, so they look the same as
+the browse list view. Each one also carries a status badge, chosen in PHP from
+the bid count and the reserve price.
+
+The badge reaches the list through an optional last parameter on
+`print_listing_li()` (`$status_badge`, default `''`), which `print_listings()`
+fills from a row's `statusBadge` key if it has one. Browse and Recommendations
+pass nothing, so they are unchanged.
+
+## "Closing soon" badge
+
+Any auction ending within the next 24 hours shows a red **Closing soon**
+badge. The rule lives in one function, `closing_soon_badge($end_time)` in
+`utilities.php`, which returns the badge or an empty string. It also checks that the end time has not already passed, so an auction that ended an hour ago does not count as closing soon.
+
+The badge appears on Browse (both layouts), Recommendations, My Bids, My Listings, and the auction page. `mybids.php` shows it next to the bid status so an outbid buyer can see that time is running out.
+
+The badge is worked out when the page is rendered and never stored, so there
+is nothing to keep in sync as auctions approach their end.
+
+## Auction comments
+
+Buyers can ask a seller questions about an item on its listing page, and the
+seller can reply. Questions and answers stay visible for everyone, including
+after the auction has ended, but nothing new can be posted once it has.
+
+`listing.php` loads the auction's comments joined to `User` for the author's
+name, then groups them in PHP: a list of questions, and the replies keyed by
+their question's id, so each question prints with its answers underneath.
+Seller replies get a **Seller** badge. Comment text is escaped with `h()`
+before `nl2br()` adds line breaks. Comments are free text from any user, so
+this is what stops a posted `<script>` from running in other visitors'
+browsers.
+
+Buyers see an "Ask" form except on their own auctions. The seller sees a "Reply" box under each question.
+`post_comment.php` checks everything again, since a hand-made POST could send anything:
+
+- the user is logged in, the auction exists, and the auction is still running
+- the text is not empty and is at most 1000 characters
+- a question comes from a buyer who is not the auction's seller
+- a reply comes from the auction's seller, and its `parentCommentId` is a
+  question on the same auction
+
+The comment is saved with a prepared statement, with `createdAt` filled in by
+the database. The user is then redirected back to `listing.php?item_id=N#comments`,
+so refreshing the page cannot post the comment twice. A rejection travels
+back in `$_SESSION['comment_error']`, which the page shows once, in the same
+way as `bid_error`.
+
 ## Listing images
 
 `AuctionImage` stores paths, never binaries. One row per image, with
@@ -577,7 +687,7 @@ http://localhost:8081 once the containers are up. Sign in as `bid4it` with
 ## Seed data
 
 `db/seed.sql` populates 14 users, 34 auctions spread across all twelve categories,
-107 bids, 33 watchlist entries, 25 notifications and 12 reviews. Every seed user
+107 bids, 33 watchlist entries, 25 notifications, 12 reviews, and 8 auction comments. Every seed user
 has the password `password123`.
 
 All timestamps are relative to `NOW()`, so the data is demo-ready whenever it
@@ -595,6 +705,8 @@ is loaded. The set deliberately includes:
 - sellers with review averages from 2.00 to 5.00, one seller with a single
   review, and one with no sales and therefore none
 - three sales deliberately left unreviewed, so their winners can write one
+- answered and unanswered questions on three running auctions so a seller can demonstrate replying,
+  and comments on one ended auction
 
 Auctions 6 and 7 are the ones that end within the hour, so they will have
 closed if the data has been loaded for a while. Run `make db-reset` before
