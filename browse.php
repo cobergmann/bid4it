@@ -25,7 +25,7 @@ if ($category !== 'all' && !in_array($category, $categories, true)) {
 $statuses = [
     'active' => 'Active auctions',
     'ended' => 'Ended auctions',
-    'all' => 'Active and ended',
+    'all' => 'All auctions',
 ];
 $status = $_GET['status'] ?? 'active';
 if (!array_key_exists($status, $statuses)) {
