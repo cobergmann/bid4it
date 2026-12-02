@@ -11,7 +11,7 @@ $item_id = (int) ($_GET['item_id'] ?? 0);
 // Main SQL query to get listing info:
 
 $sql = 'SELECT a.auctionId, a.title, a.itemDescription, a.category,
-                 a.itemCondition, a.startingPrice, a.reservePrice, a.endDate, a.sellerId,
+                 a.itemCondition, a.startingPrice, a.reservePrice, a.endDate,
                  u.username AS sellerName,
                  COALESCE(bs.highestBid, a.startingPrice) AS currentPrice,
                  COALESCE(bs.numBids, 0)                  AS numBids,
@@ -144,8 +144,8 @@ $user = current_user();
 $is_owner = $user !== null &&
     $auction['sellerId'] !== null &&
     (int) $auction['sellerId'] === (int) $user['userId'];
-$can_ask = $now < $end_time && is_buyer() && !$is_owner;
-$can_reply = $now < $end_time && $is_owner;
+$can_ask = !$has_ended && is_buyer() && !$is_owner;
+$can_reply = !$has_ended && $is_owner;
 
 // Retrieve and clear errors from post_comment.php (same format as in bid_error)
 $comment_error = $_SESSION['comment_error'] ?? null;
@@ -355,7 +355,7 @@ echo thumbnail_html(
                     maxlength="1000" required></textarea>
           <button type="submit" class="btn btn-primary mt-2">Post</button>
         </form>
-      <?php elseif ($now >= $end_time): ?>
+      <?php elseif ($has_ended): ?>
         <p class="text-muted">This auction has ended, so comments are closed.</p>
       <?php elseif (!is_logged_in()): ?>
         <p class="text-muted">Log in as a buyer to ask the seller a question.</p>

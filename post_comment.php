@@ -24,7 +24,7 @@ $parentId = isset($_POST['parentCommentId']) ? (int) $_POST['parentCommentId'] :
 $body = is_string($_POST['body'] ?? null) ? trim($_POST['body']) : '';
 
 // Check the auction exists and is still active
-$stmt = $pdo->prepare('SELECT sellerId, endDate > NOW() AS isActive
+$stmt = $pdo->prepare('SELECT sellerId, (endDate > NOW() AND sellerId IS NOT NULL) AS isActive
                        FROM Auction
                        WHERE auctionId = ?');
 $stmt->execute([$auctionId]);
