@@ -205,7 +205,46 @@ it: the seller lookup, a `COUNT`/`AVG` overview, and the review list joined to
 requires `isSeller`, and a seller with no reviews gets an empty state instead
 of an average over nothing.
 
-### The AuctionOutcome view
+## Auction Creation
+
+`create_auction.php` provides the form through which sellers can create new auctions. Both the form and its POST handler, `create_auction_result.php`, use `require_seller()` to ensure that only authenticated users with seller privileges can create auctions.
+
+### Input validation
+
+`create_auction_result.php` validates all submitted data server-side before performing any database operations. Validation includes:
+
+- Completion of all required fields.
+- Auction title length of no more than 80 characters.
+- Valid category and item condition.
+- Non-negative starting and reserve prices, with a maximum of two decimal places.
+- A valid future auction end date.
+- Valid image formats and file sizes, where images are uploaded.
+
+The reserve price and image uploads are optional. If no reserve price is provided, it is stored as `NULL`. The seller ID is retrieved from the authenticated user's session rather than from the submitted form.
+
+### Auction insertion
+
+The first query inserts a new record into the `Auction` table, storing the title, description, category, item condition, starting price, reserve price, end date and seller ID.
+
+The query uses a prepared statement with named parameters to prevent SQL injection. Once the auction has been inserted, `lastInsertId()` retrieves the automatically generated `auctionId`, which is subsequently used to associate uploaded images with the auction.
+
+### Image insertion
+
+The second query inserts records into `AuctionImage`, storing the relative image path, display order, upload timestamp and auction ID.
+
+The query uses a prepared statement with positional parameters and is executed once for each uploaded image. Images are stored in `images/auctions/` with uniquely generated filenames to prevent existing files from being overwritten.
+
+The form supports multiple image uploads in JPEG, PNG and WebP formats, with a maximum size of 5 MB per image. File types are validated server-side rather than relying solely on the browser's file selection restrictions.
+
+### Transaction management
+
+Both insertion queries are executed within a single database transaction. The transaction is committed only after the auction and all associated images have been successfully inserted.
+
+If an operation fails, the database transaction is rolled back and any image files already saved during the request are removed. This prevents partially created auctions and orphaned image files.
+
+On successful creation, the seller is provided with a direct link to the new auction's listing page.
+
+## The AuctionOutcome view
 
 `db/schema.sql` defines `AuctionOutcome`: one row per closed auction, carrying
 `winnerId`, `winningAmount` and `auctionStatus`. An auction is closed when its
@@ -567,9 +606,9 @@ because nothing is being saved: every path is already in the page when PHP
 renders it. Contrast the watchlist buttons on the same page, which do need
 AJAX, because they change a row the server has to remember.
 
-**Images cannot be uploaded yet.** They reach the database through `seed.sql`
-only, so an auction created through the site will show the placeholder.
+**Images can be uploaded during auction creation.** Sellers can upload multiple images through `create_auction.php`. Uploaded files are validated server-side, assigned unique filenames and stored in `images/auctions/`. Their relative paths and display order are recorded in `AuctionImage`.
 
+Image uploads are optional. Auctions created without images continue to display the existing placeholder.
 ## Admin console
 
 `admin.php` is the one page an administrator has that other roles do not. It is
