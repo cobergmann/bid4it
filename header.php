@@ -45,7 +45,7 @@ if (is_logged_in()) {
     <?php if (is_logged_in()): ?>
       <li class="nav-item">
         <a class="nav-link" href="notifications.php" aria-label="Notifications">
-          <i class="fa fa-bell" aria-hidden="true"></i>
+          Notifications <i class="fa fa-bell" aria-hidden="true"></i>
 
           <?php if ($unreadCount > 0): ?>
             <span class="badge badge-danger">
@@ -83,9 +83,13 @@ if (is_buyer()) {
       <a class=\"nav-link\" href=\"mybids.php\">My Bids</a>
     </li>
 \t<li class=\"nav-item mx-1\">
+      <a class=\"nav-link\" href=\"mywatchlist.php\">My Watchlist</a>
+    </li>
+\t<li class=\"nav-item mx-1\">
       <a class=\"nav-link\" href=\"recommendations.php\">Recommended</a>
     </li>");
 }
+
 if (is_seller()) {
     echo ("
 \t<li class=\"nav-item mx-1\">
