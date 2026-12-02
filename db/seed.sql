@@ -43,7 +43,11 @@
 --            photography/collectibles - users 4, 8, 9
 --            computing/electronics    - users 5, 10, 12
 --            instruments              - users 6, 7
+--   E1-4   auction Q&A: auctions 11 and 9 have answered questions, 11 and
+--          19 have unanswered ones (so a seller can demonstrate replying),
+--          and ended auction 1 keeps its Q&A visible after the auction ends
 
+DELETE FROM AuctionComment;
 DELETE FROM Review;
 DELETE FROM Notification;
 DELETE FROM Bid;
@@ -559,3 +563,31 @@ INSERT INTO Review (reviewId, comment, score, createdAt, auctionId, authorId) VA
 -- seller 11, kira_sandoval
 (12, 'Chairs are solid and the repaired spindle is exactly where the listing said it was. Collection was straightforward. Two of the seats are noticeably darker than the photos suggest.',
  3, NOW() - INTERVAL 20 DAY, 31, 12);
+
+-- ---------------------------------------------------------------------------
+-- Auction comments (E1-4). Buyers ask questions. Only the auction's seller
+-- replies, so every reply's authorId is that auction's sellerId and its
+-- parentCommentId points at a question on the same auction.
+-- Every comment is dated after its auction started.
+-- ---------------------------------------------------------------------------
+INSERT INTO AuctionComment (commentId, body, createdAt, auctionId, authorId, parentCommentId) VALUES
+-- auction 11 (Olympus OM-1, seller 1): one answered question, one unanswered
+(1, 'Is the meter completely dead, or could it just need the right battery? Happy to get it repaired but want to know what to expect.',
+ NOW() - INTERVAL 3 DAY, 11, 8, NULL),
+(2, 'Completely dead, I tried a fresh battery and an adapter with no response. The shutter is fully mechanical though, so it works fine with a handheld meter or a phone app.',
+ NOW() - INTERVAL 2 DAY, 11, 1, 1),
+(3, 'Does it come with the original strap and body cap?',
+ NOW() - INTERVAL 1 DAY, 11, 4, NULL),
+-- auction 9 (Yamaha P-45, seller 3): answered
+(4, 'Is the sustain pedal included? The photos only show the keyboard.',
+ NOW() - INTERVAL 1 DAY, 9, 6, NULL),
+(5, 'Yes, the original footswitch pedal and the power adapter are both included.',
+ NOW() - INTERVAL 20 HOUR, 9, 3, 4),
+-- auction 19 (Raspberry Pi kit, seller 2, closing soon): unanswered
+(6, 'Is the power supply the official 27W one, or a third party one?',
+ NOW() - INTERVAL 12 HOUR, 19, 10, NULL),
+-- auction 1 (Nikon FM2, ended, seller 1): Q&A stays visible after the end
+(7, 'Have you shot a roll through it recently? Any light leaks?',
+ NOW() - INTERVAL 12 DAY, 1, 9, NULL),
+(8, 'Yes, one roll last month after the seals were replaced. No leaks on any frame.',
+ NOW() - INTERVAL 11 DAY, 1, 1, 7);

@@ -128,6 +128,23 @@ CREATE TABLE
         CONSTRAINT fk_notification_bid FOREIGN KEY (bidId) REFERENCES Bid (bidId) ON DELETE CASCADE -- no notifications for deleted bid
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+CREATE TABLE
+    AuctionComment (
+        commentId INT NOT NULL AUTO_INCREMENT,
+        body VARCHAR(1000) NOT NULL, -- 1000 chars is plenty for a question or answer
+        createdAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        auctionId INT NOT NULL,
+        authorId INT NOT NULL,
+        parentCommentId INT, -- NULL for a question, set to the question's id for a reply
+        PRIMARY KEY (commentId),
+        KEY idx_comment_auction_created (auctionId, createdAt), -- all comments of one auction, in order
+        CONSTRAINT chk_comment_body CHECK (CHAR_LENGTH(TRIM(body)) > 0), -- a comment cannot be empty
+        -- application logic: only the auction's seller replies, and replies are one level deep
+        CONSTRAINT fk_comment_auction FOREIGN KEY (auctionId) REFERENCES Auction (auctionId) ON DELETE CASCADE, -- a deleted auction deletes its comments
+        CONSTRAINT fk_comment_author FOREIGN KEY (authorId) REFERENCES User (userId) ON DELETE CASCADE, -- a comment without author cannot exist
+        CONSTRAINT fk_comment_parent FOREIGN KEY (parentCommentId) REFERENCES AuctionComment (commentId) ON DELETE CASCADE -- deleting a question deletes its replies
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 CREATE VIEW AuctionOutcome AS
 SELECT
     a.auctionId,
