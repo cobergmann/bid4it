@@ -14,7 +14,14 @@ $sql = 'SELECT a.auctionId, a.title, a.itemDescription, a.category,
                  a.itemCondition, a.startingPrice, a.reservePrice, a.endDate, a.sellerId,
                  u.username AS sellerName,
                  COALESCE(bs.highestBid, a.startingPrice) AS currentPrice,
-                 COALESCE(bs.numBids, 0)                  AS numBids
+                 COALESCE(bs.numBids, 0)                  AS numBids,
+                 ao.winnerId,
+                 ao.auctionStatus,
+                 ao.winningAmount,
+                 r.score,
+                 r.comment,
+                 u2.username AS winnerName,
+                 a.sellerId
           FROM Auction a
           LEFT JOIN User u ON u.userId = a.sellerId
           LEFT JOIN (
@@ -22,6 +29,9 @@ $sql = 'SELECT a.auctionId, a.title, a.itemDescription, a.category,
               FROM Bid
               GROUP BY auctionId
           ) bs ON bs.auctionId = a.auctionId
+          LEFT JOIN AuctionOutcome ao ON ao.auctionId = a.auctionId
+          LEFT JOIN User u2 ON u2.userId = ao.winnerId
+          LEFT JOIN Review r ON r.auctionId = a.auctionId
           WHERE a.auctionId = ?';
 $stmt = $pdo->prepare($sql);
 $stmt->execute([$item_id]);
@@ -37,11 +47,18 @@ if ($auction === false) {
 }
 
 // Now auction data is available to use in the page
+$seller_id = $auction['sellerId'];
 $title = $auction['title'];
 $description = $auction['itemDescription'];
 $current_price = (float) $auction['currentPrice'];
 $num_bids = (int) $auction['numBids'];
 $end_time = new DateTime($auction['endDate']);
+$winner_id = $auction['winnerId'];
+$auction_status = $auction['auctionStatus'];
+$review_score = $auction['score'];
+$review_comment = $auction['comment'];
+// Obtain the seller's rating overview
+list($num_reviews, $avg_score) = get_review_summary($pdo, $seller_id);
 
 // Get the bid history for selected auction, with highest bids first
 $stmt = $pdo->prepare('SELECT b.amount, b.createdAt, u.username AS bidderName
@@ -66,20 +83,34 @@ $image_paths = $stmt->fetchAll(PDO::FETCH_COLUMN);
 // (sold/not sold, if not why, if sold; to whom and for how much)
 $now = new DateTime();
 $outcome = '';
-if ($now > $end_time) {
-    if (count($bids) == 0) {
-        $outcome = 'This auction ended with no bids.';
-    } elseif ($auction['reservePrice'] !== null && $current_price < (float) $auction['reservePrice']) {
+$review_mode = '';
+$has_ended = $now > $end_time || $auction_status === 'seller_deleted';
+if ($has_ended) {
+    if ($auction_status === 'sold') {
+        $outcome = 'This auction was won by ' . $auction['winnerName']
+            . ' for £' . number_format($auction['winningAmount'], 2) . '.';
+    } elseif ($auction_status === 'reserve_not_met') {
         $outcome = 'This auction ended without meeting the reserve price, so the item was not sold.';
-    } else {
-        $outcome = 'This auction was won by ' . $bids[0]['bidderName']
-            . ' for £' . number_format($current_price, 2) . '.';
+    } elseif ($auction_status === 'no_bids') {
+        $outcome = 'This auction ended with no bids.';
+    } elseif ($auction_status === 'seller_deleted') {
+        $outcome = 'The seller for this auction has been removed.';
+    }
+    // Which review block the template should render for a completed sale.
+    if ($auction_status === 'sold') {
+        if ($review_score) {
+            $review_mode = 'review';
+        } elseif (is_logged_in() && $_SESSION['userId'] == $winner_id) {
+            $review_mode = 'form';
+        } else {
+            $review_mode = 'none';
+        }
     }
 }
 
 // Calculate time to auction end:
 $time_remaining = '';
-if ($now < $end_time) {
+if (!$has_ended) {
     $time_to_end = date_diff($now, $end_time);
     $time_remaining = ' (in ' . display_time_remaining($time_to_end) . ')';
 }
@@ -120,11 +151,22 @@ $can_reply = $now < $end_time && $is_owner;
 $comment_error = $_SESSION['comment_error'] ?? null;
 unset($_SESSION['comment_error']);
 
-// TODO: If the user has a session, use it to make a query to the database
-//       to determine if the user is already watching this item.
-//       For now, this is hardcoded.
-$has_session = true;
+// If the user has a session, use it to make a query to the database
+// to determine if the user is already watching this item.
+$has_session = is_logged_in();
 $watching = false;
+
+// Check whether the buyer is already watching this auction
+if (is_buyer()) {
+    $stmt = $pdo->prepare(
+        'SELECT 1 FROM AuctionWatchlist
+         WHERE userId = ? AND auctionId = ?'
+    );
+
+    $stmt->execute([$_SESSION['userId'], $item_id]);
+    $watching = (bool) $stmt->fetchColumn();
+}
+
 ?>
 
 
@@ -132,13 +174,13 @@ $watching = false;
 
 <div class="row"> <!-- Row #1 with auction title + watch button -->
   <div class="col-sm-8"> <!-- Left col -->
-    <h2 class="my-3"><?php echo h($title); ?></h2>
+    <h2 class="my-3"><?php echo h($title); ?><?php echo closing_soon_badge($end_time); ?></h2>
   </div>
   <div class="col-sm-4 align-self-center"> <!-- Right col -->
 <?php
 /* The following watchlist functionality uses JavaScript, but could
    just as easily use PHP as in other places in the code */
-if ($now < $end_time):
+if (!$has_ended):
     ?>
     <div id="watch_nowatch" <?php if ($has_session && $watching) echo ('style="display: none"'); ?> >
       <button type="button" class="btn btn-outline-secondary btn-sm" onclick="addToWatchlist()">+ Add to watchlist</button>
@@ -189,10 +231,31 @@ echo thumbnail_html(
     <ul class="list-unstyled mt-3">
       <li><strong>Category:</strong> <?php echo h($auction['category']); ?></li>
       <li><strong>Condition:</strong> <?php echo h(ucfirst($auction['itemCondition'])); ?></li>
-      <li><strong>Seller:</strong> <?php echo h($auction['sellerName'] ?? 'Account deleted'); ?></li>
+      <li>
+        <strong>Seller:</strong>
+        <?php if ($auction['sellerName']): ?>
+          <a href="reviews.php?seller_id=<?php echo (int) $seller_id; ?>">
+            <?php echo h($auction['sellerName']); ?>
+          </a>
+          <?php if ($num_reviews > 0): ?>
+            <span class="badge badge-<?php echo $avg_score >= 4
+            ? 'success'
+            : ($avg_score >= 3 ? 'warning' : 'danger'); ?> align-middle">
+              <?php echo number_format((float) $avg_score, 1); ?>/5
+            </span>
+            <small class="text-muted">
+              from <?php echo $num_reviews; ?>
+              review<?php echo $num_reviews === 1 ? '' : 's'; ?>
+            </small>
+          <?php else: ?>
+            <small class="text-muted">No reviews yet</small>
+          <?php endif; ?>
+        <?php else: ?>
+          Account deleted
+        <?php endif; ?>
+      </li>
       <li><strong>Starting price:</strong> £<?php echo number_format($auction['startingPrice'], 2); ?></li>
     </ul>
-
 
     <!-- Live bidding history -->
     <div id="live-bids"
@@ -323,12 +386,63 @@ echo thumbnail_html(
     <?php endif; ?>
 
     <p>
-<?php if ($now > $end_time): ?>
+<?php if ($has_ended): ?>
 
-
+    <?php if ($auction_status === 'seller_deleted'): ?>
+     <?php // endDate is still in the future here, so printing it would mislead ?>
+     <?php echo h($outcome); ?></p>
+    <?php else: ?>
      This auction ended <?php echo (date_format($end_time, 'j M H:i')) ?>
      <!-- Result of the auction printed here -->
       <br><?php echo h($outcome); ?></p>
+    <?php endif; ?>
+
+    <?php
+    // Retrieve any error from add_review.php, then clear it so it shows once
+    $review_error = $_SESSION['review_error'] ?? null;
+    unset($_SESSION['review_error']);
+    ?>
+
+    <?php if ($review_error): ?>
+      <div class="alert alert-danger" role="alert">
+        <?php echo h($review_error); ?>
+      </div>
+    <?php endif; ?>
+
+    <?php if ($review_mode === 'review'): ?>
+      <div class="card mb-3">
+        <div class="card-body">
+          <h6 class="card-title">Buyer review</h6>
+          <span class="badge badge-<?php echo $review_score >= 4 ? 'success' : ($review_score >= 3 ? 'warning' : 'danger'); ?>">
+            <?php echo (int) $review_score; ?> / 5
+          </span>
+          <?php if ($review_comment): ?>
+            <p class="card-text text-muted mt-2 mb-0"><?php echo nl2br(h($review_comment)); ?></p>
+          <?php endif; ?>
+        </div>
+      </div>
+    <?php elseif ($review_mode === 'form'): ?>
+      <div class="card mb-3">
+        <div class="card-body">
+          <h6 class="card-title">Review this seller</h6>
+          <form method="POST" action="add_review.php">
+            <input type="hidden" name="auctionId" value="<?php echo (int) $item_id; ?>">
+            <div class="form-group">
+              <label for="score">Rating out of 5</label>
+              <input type="number" class="form-control" id="score" name="score"
+                     min="1" max="5" step="1" required>
+            </div>
+            <div class="form-group">
+              <label for="comment">Comment <small class="text-muted">(optional, up to 1000 characters)</small></label>
+              <textarea class="form-control" id="comment" name="comment" rows="3"></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary form-control">Submit review</button>
+          </form>
+        </div>
+      </div>
+    <?php elseif ($review_mode === 'none'): ?>
+      <p class="text-muted">The buyer has not reviewed this seller yet.</p>
+    <?php endif; ?>
 <?php else: ?>
      Auction ends <?php echo (date_format($end_time, 'j M H:i') . $time_remaining) ?></p>
 

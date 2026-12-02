@@ -58,16 +58,19 @@ Emails are not delivered to real inboxes. Mailpit is used for local testing.
 
 ## Sessions and authentication
 
-`auth.php` starts the session and provides four predicates — `is_logged_in()`,
-`current_user()`, `is_seller()` and `is_buyer()` — and three guards:
-`require_login()`, `require_seller()` and `require_buyer()`. `header.php`
-includes it, so any page with the header can call the predicates.
+`auth.php` starts the session and provides five predicates — `is_logged_in()`,
+`current_user()`, `is_seller()`, `is_buyer()` and `is_admin()` — and four
+guards: `require_login()`, `require_seller()`, `require_buyer()` and
+`require_admin()`. `header.php` includes it, so any page with the header can
+call the predicates.
 
-The session holds `userId`, `username`, `isSeller` and `isBuyer`. A user can be
-both a seller and a buyer, so roles are two separate flags rather than one
-account type. It also carries `flash`, a one-shot notice that `header.php`
-prints as an alert and then clears, so a message survives a redirect but is
-gone on the page after.
+The session holds `userId`, `username`, `isSeller`, `isBuyer` and `isAdmin`. A
+user can be both a seller and a buyer, so roles are separate flags rather than
+one account type. An administrator is neither: the account carries `isAdmin`
+alone, which is what keeps `require_seller()` and `require_buyer()` rejecting
+it everywhere without any extra checks. It also carries `flash`, a one-shot
+notice that `header.php` prints as an alert and then clears, so a message
+survives a redirect but is gone on the page after.
 
 Access control lives in the guards, not in the navigation. `header.php` only
 hides links a user has no use for; the guards are what make a page
@@ -75,19 +78,19 @@ unreachable. Each one redirects and then calls `exit`, and **the `exit` is the
 part that matters** — `header('Location: ...')` alone does not stop the
 script, so the page body still renders and is still sent. `require_login()`
 sets a flash and redirects to `index.php`, where the login modal lives; the
-two role guards redirect to `browse.php`. Both role guards call
-`require_login()` first, so a logged-out visitor is asked to log in rather
-than told they hold the wrong kind of account.
+three role guards redirect to `browse.php`. All three call `require_login()`
+first, so a logged-out visitor is asked to log in rather than told they hold
+the wrong kind of account.
 
 A guard must run **before** `include_once 'header.php'`, because that file
 prints the doctype and no redirect is possible once any output has been sent.
 Guarded pages therefore require `auth.php` themselves instead of picking it up
 from the header. `create_auction.php`, `create_auction_result.php` and
-`mylistings.php` take `require_seller()`; `mybids.php`, `recommendations.php`
-and `place_bid.php` take `require_buyer()`. The POST targets are guarded as
-well as the pages that link to them, since `create_auction_result.php` and
-`place_bid.php` can be reached by a hand-written form whatever the navigation
-shows.
+`mylistings.php` take `require_seller()`; `mybids.php`, `recommendations.php`,
+`place_bid.php` and `add_review.php` take `require_buyer()`. The POST targets
+are guarded as well as the pages that link to them, since
+`create_auction_result.php`, `place_bid.php` and `add_review.php` can be
+reached by a hand-written form whatever the navigation shows.
 
 `watchlist_funcs.php` is the one deliberate exception: it checks `is_buyer()`
 inline and echoes `failure` rather than calling `require_buyer()`. It is an
@@ -159,9 +162,67 @@ Database transactions help prevent conflicting bids.
 `mybids.php` displays auctions a buyer has bid on, including:
 - Their highest bid and the current highest bid
 - Whether they are the highest bidder or have been outbid
-- Whether the auction has ended
+- Whether the auction has ended, which includes an auction closed early
+  because its seller's account was deleted
 
 ---
+
+## Reviews
+
+A buyer who wins an auction can review the seller. One review per auction,
+enforced by `uq_review_auction`; the score is required and must be 1-5, the
+comment is optional and capped at 1000 characters.
+
+`add_review.php` is the POST target. It validates the score with `filter_var`,
+then writes with an `INSERT ... SELECT` against the `AuctionOutcome` view, so a
+row appears only if the poster really is the winning bidder of a sold auction —
+the check is in the statement rather than in a preceding `if`. A second review
+on the same auction raises error 1062, which is caught and shown as a message.
+Rejections travel back in `$_SESSION['review_error']`, which `listing.php`
+displays once.
+
+On an ended auction `listing.php` shows the review if one exists, the form if
+the viewer is the winner and has not reviewed yet, and otherwise a note that no
+review has been written.
+
+Every listing also shows the seller's standing next to their name: the average
+score and how many reviews it is drawn from, or "No reviews yet". Both that
+line and the overview on the seller page come from `get_review_summary()` in
+`utilities.php`, so the figures cannot drift apart. Browse pages carry no
+seller information, so the summary does not appear there.
+
+Buyers are prompted in two places. The won-auction email links straight to the
+listing, and on **My Bids** an auction you won but have not reviewed shows an
+"Auction won" badge and a "Give feedback" button in place of "View auction".
+Both read `AuctionOutcome`, so the prompt does not depend on whether the
+auction-end worker has run.
+
+`reviews.php` is the seller's review page. It takes `?seller_id=N`, which the
+seller's name on a listing links to, and falls back to the logged-in seller's
+own id so the **My Reviews** nav item needs no parameter. Three queries back
+it: the seller lookup, a `COUNT`/`AVG` overview, and the review list joined to
+`Auction` for the item and to `User` for the author, newest first. The lookup
+requires `isSeller`, and a seller with no reviews gets an empty state instead
+of an average over nothing.
+
+### The AuctionOutcome view
+
+`db/schema.sql` defines `AuctionOutcome`: one row per closed auction, carrying
+`winnerId`, `winningAmount` and `auctionStatus`. An auction is closed when its
+`endDate` has passed **or** its `sellerId` is `NULL`, which is what the
+`ON DELETE SET NULL` on `Auction.sellerId` leaves behind when an administrator
+deletes a seller. The status is `sold`, `reserve_not_met`, `no_bids`, or
+`seller_deleted` for an auction cut short that way.
+
+The `endDate > NOW()` test comes first in the `CASE` on purpose. Only an
+auction that had not yet reached its end time can be `seller_deleted`, so
+deleting a seller never rewrites the outcome of a sale they already completed
+— their past winners keep their result and their right to review.
+
+Membership in the view is therefore the single definition of "closed", and
+four pages consume it rather than restating the rule: `listing.php` for the
+outcome line, `add_review.php` for review eligibility, `mybids.php` for the
+"Auction ended" badge, and `admin.php` for the Status column.
 
 ## Email notifications
 
@@ -181,10 +242,13 @@ If sending the email fails, the new bid is still saved.
 `process_ended_auctions.php` checks auctions that have ended.
 
 If the highest bid meets the reserve price, two notifications are created:
-- **Winning buyer (`bought`):** Congratulations! You won the auction.
+- **Winning buyer (`bought`):** Congratulations! You won the auction, plus a
+  link to the listing so the buyer can review the seller. The link is absolute
+  because the email is plain text, and is built from `BASE_URL`.
 - **Seller (`sold`):** Your item has been sold.
 
-Auctions without bids or with an unmet reserve price are skipped.
+Auctions without bids or with an unmet reserve price are handled too — see
+[Unsuccessful auction notifications](#unsuccessful-auction-notifications).
 
 The script checks for existing notifications to avoid creating duplicates on repeated runs.
 
@@ -200,6 +264,21 @@ PHP_BIN=/Applications/XAMPP/xamppfiles/bin/php \
 ```
 
 **Important:** Keep this terminal running. The worker does not start automatically with the website.
+
+### Unsuccessful auction notifications
+
+The auction-end processor also handles auctions that do not sell:
+
+- **No bids:** The seller receives an email explaining that the auction ended without bids.
+- **Reserve not met:** The seller and highest bidder receive emails explaining that the reserve price was not reached.
+- Notifications use the `unsold` type in the `Notification` table.
+- Existing notifications are checked to prevent duplicate emails.
+
+To process an ended auction manually:
+
+`php process_ended_auctions.php AUCTION_ID`
+
+Emails can be tested locally using Mailpit at http://localhost:8025.
 
 ### Testing emails with Mailpit
 
@@ -247,6 +326,39 @@ Replace `17` with the actual auction ID.
 To test automatic notifications, keep the worker running and let an active test auction reach its end time.
 
 **Note:** Mailpit captures emails locally. Real Gmail delivery can be configured later.
+
+
+### Watchlist notifications
+
+Buyers can add or remove auctions from their watchlist.
+
+When a new bid is placed:
+- Buyers watching the auction receive a `bid_update` email.
+- The previous highest bidder receives an `outbid` email instead.
+- The buyer placing the new bid does not receive an email.
+- Duplicate emails are avoided when a watcher is also outbid.
+
+Notifications are stored in the `Notification` table and emails are sent using PHPMailer.
+
+For local testing, emails can be viewed in Mailpit at http://localhost:8025.
+
+The database schema includes `bid_update` as a notification type. After updating the schema, run `make db-reset` to rebuild the local database (this deletes existing local test data).
+
+
+---
+
+### Notification Center
+
+Logged-in users can view their notifications by clicking the bell icon in the navigation bar.
+
+- The bell displays the number of unread notifications.
+- `notifications.php` shows the user's notification history, newest first.
+- Unread notifications are identified by `seenAt IS NULL`.
+- Users can mark individual notifications as read.
+- Marking a notification as read updates `seenAt` in the database and decreases the unread count.
+- Users can only view and update their own notifications.
+
+The Notification Center uses the existing `Notification` table and requires no schema changes.
 
 ---
 
@@ -305,6 +417,116 @@ to go and bid. A user with nothing in either section is told there is nothing
 to recommend. A section with no rows is left out altogether, rather than
 printing a heading above an empty list.
 
+## Browsing and search
+
+`browse.php` lets anyone search the auctions and re-arrange the results. Every
+option travels in the URL (`method="get"`) and every value is checked against a list of allowed
+values or replaced by a safe default before it touches SQL.
+
+- **Keyword.** The search is split into words, and every word has to appear somewhere in
+  the title or description. Characters `%`, `_` and `\` are escaped so they are searched for literally instead of
+  acting as `LIKE` wildcards.
+- **Category.** The dropdown comes from `get_categories()` in `utilities.php`. The list cannot drift from the schema, and the chosen value is only accepted if it is in the schema.
+- **Status.** Active, ended or both. An auction is active while its `endDate`
+  is in the future **and** it still has a seller, which is the same rule
+  `AuctionOutcome` uses for "closed", so an auction cut short by a deleted
+  seller is never shown as active.
+- **Sort.** Six orders: soonest expiry, price both ways, newly listed, most
+  bids and title. `ORDER BY` cannot take a `?` placeholder, so the user picks a
+  key from `$orderings` and only the matching hard-coded SQL fragment reaches
+  the query. Each order ends in `auctionId`, so ties come back in the same
+  order on every page.
+- **Layout.** List or grid. The List/Grid buttons submit the same form, so
+  switching view keeps the search.
+
+The conditions are collected in one `$where` array, with the user's values in
+a matching `$params` array. Both are used for a `COUNT(*)` for the number of results and pages, then the page of results itself. The current price and bid count come from a `LEFT JOIN` onto a derived table that groups
+`Bid` by auction. The price is derived rather than stored, so it can never disagree with the bids (3NF).
+
+Results are 10 per page. An out-of-range page number is clamped to the last page. The pagination links
+are built with `http_build_query`, so a keyword containing spaces or `&` does
+not break them.
+
+Results are printed with the listing helper functions in `utilities.php`. Both use
+`listing_summary()` which shortens the description, words the bid count and works out the time remaining, so the list and card layouts always agree. All user-supplied text goes through `h()`, a wrapper for
+`htmlspecialchars()`.
+
+## Item page
+
+`listing.php?item_id=N` shows a single auction. The id is cast to an integer,
+and an id that matches no auction gets a message and a link back to browse
+rather than a broken page.
+
+The main query joins `User` for the seller's name, derived bid
+information for the current price and bid count, and `AuctionOutcome` for the result of a closed auction. A second query lists the
+bids, joined to `User` for each bidder's name, highest first. A closed auction
+shows its outcome: who won and for how much, that the reserve was not met,
+that there were no bids, or that the seller has been removed.
+
+## My Listings
+
+`mylistings.php` shows a seller every auction they have created, split into
+**Active auctions** and **Ended auctions** with a count in each heading. It is
+guarded by `require_seller()`, so buyers are sent to browse and logged-out
+visitors are directed to the login page.
+
+One prepared query fetches the seller's auctions (`WHERE a.sellerId = ?`)
+with the same derived price, bid count and thumbnail as browse, plus the
+reserve price and an `isActive` flag computed in SQL as `endDate > NOW()`.
+Using the database clock keeps the split consistent with the browse status
+filter. Active auctions are listed soonest-ending first, ended ones most
+recently ended first. A seller with no auctions gets a link to create one
+instead of two empty sections.
+
+Rows are printed with the shared `print_listings()`, so they look the same as
+the browse list view. Each one also carries a status badge, chosen in PHP from
+the bid count and the reserve price.
+
+The badge reaches the list through an optional last parameter on
+`print_listing_li()` (`$status_badge`, default `''`), which `print_listings()`
+fills from a row's `statusBadge` key if it has one. Browse and Recommendations
+pass nothing, so they are unchanged.
+
+## "Closing soon" badge
+
+Any auction ending within the next 24 hours shows a red **Closing soon**
+badge. The rule lives in one function, `closing_soon_badge($end_time)` in
+`utilities.php`, which returns the badge or an empty string. It also checks that the end time has not already passed, so an auction that ended an hour ago does not count as closing soon.
+
+The badge appears on Browse (both layouts), Recommendations, My Bids, My Listings, and the auction page. `mybids.php` shows it next to the bid status so an outbid buyer can see that time is running out.
+
+The badge is worked out when the page is rendered and never stored, so there
+is nothing to keep in sync as auctions approach their end.
+
+## Auction comments
+
+Buyers can ask a seller questions about an item on its listing page, and the
+seller can reply. Questions and answers stay visible for everyone, including
+after the auction has ended, but nothing new can be posted once it has.
+
+`listing.php` loads the auction's comments joined to `User` for the author's
+name, then groups them in PHP: a list of questions, and the replies keyed by
+their question's id, so each question prints with its answers underneath.
+Seller replies get a **Seller** badge. Comment text is escaped with `h()`
+before `nl2br()` adds line breaks. Comments are free text from any user, so
+this is what stops a posted `<script>` from running in other visitors'
+browsers.
+
+Buyers see an "Ask" form except on their own auctions. The seller sees a "Reply" box under each question.
+`post_comment.php` checks everything again, since a hand-made POST could send anything:
+
+- the user is logged in, the auction exists, and the auction is still running
+- the text is not empty and is at most 1000 characters
+- a question comes from a buyer who is not the auction's seller
+- a reply comes from the auction's seller, and its `parentCommentId` is a
+  question on the same auction
+
+The comment is saved with a prepared statement, with `createdAt` filled in by
+the database. The user is then redirected back to `listing.php?item_id=N#comments`,
+so refreshing the page cannot post the comment twice. A rejection travels
+back in `$_SESSION['comment_error']`, which the page shows once, in the same
+way as `bid_error`.
+
 ## Listing images
 
 `AuctionImage` stores paths, never binaries. One row per image, with
@@ -347,6 +569,42 @@ AJAX, because they change a row the server has to remember.
 
 **Images cannot be uploaded yet.** They reach the database through `seed.sql`
 only, so an auction created through the site will show the placeholder.
+
+## Admin console
+
+`admin.php` is the one page an administrator has that other roles do not. It is
+guarded by `require_admin()`, exactly as `mylistings.php` is guarded by
+`require_seller()`, and a link to it appears in the navbar only when
+`is_admin()` is true. Administrators are ordinary users elsewhere on the site:
+the seed admin carries `isAdmin` alone, with `isSeller` and `isBuyer` both
+false, so the existing role guards already keep it out of bidding, selling,
+reviews and the watchlist without any extra checks.
+
+The console opens with four totals — users, auctions, bids and reviews — read
+in one round trip by a `SELECT` of four scalar subqueries. Below them it lists
+every user and every auction, and can delete either. Both deletions are a
+single statement, because the foreign keys in `schema.sql` do the rest:
+
+| Deleting | Cascades to | Left behind |
+|---|---|---|
+| a user | their `Bid`, `Review`, `Notification` and `AuctionWatchlist` rows | their auctions, with `sellerId` set to `NULL` |
+| an auction | its `AuctionImage`, `Bid`, `Review`, `AuctionWatchlist` and `Notification` rows | nothing |
+
+Deleting a seller therefore does not delete what they were selling. It closes
+those auctions instead — the Status column shows them flipping from Running to
+Closed, and the listing page reports that the seller has been removed rather
+than claiming the auction ran to term.
+
+Two rules are enforced in SQL rather than in the markup, so a hand-made POST
+cannot get around them. `DELETE FROM User ... AND isAdmin = FALSE` means an
+administrator cannot delete another administrator, and since there is no way to
+create one through the site, that is what stops the console from being locked
+shut for good. The handler also refuses to delete the signed-in account.
+
+Deletions are `POST`s carrying a one-shot token, the same protection
+`notifications.php` uses, so no link or page refresh can trigger one. Each
+outcome sets a flash: `rowCount()` decides whether the message is a confirmation
+or a failure, and `flash_type` picks the alert colour.
 
 ## Running without Docker (XAMPP, MAMP, or a marker's machine)
 
@@ -425,6 +683,7 @@ there is one place to change a port or a password.
 | `DB_PASS` | `bid4it` | Local development only |
 | `DB_ROOT_PASS` | `bid4it-root` | Local development only. Administrative access in phpMyAdmin |
 | `PMA_PORT` | `8081` | phpMyAdmin. Kept off 8080, which the PHP server uses |
+| `BASE_URL` | `http://localhost:8080` | Where the site is reachable. Only used to build links in notification emails. A `config.ini` created before this key existed falls back to the default |
 
 The file is read by GNU make and by PHP's `parse_ini_file`, which constrains
 its format: flat keys only, no `[sections]`, no quotes, and **no comments** —
@@ -437,20 +696,27 @@ http://localhost:8081 once the containers are up. Sign in as `bid4it` with
 
 ## Seed data
 
-`db/seed.sql` populates 12 users, 20 auctions spread across all twelve categories,
-73 bids, 30 watchlist entries and 25 notifications. Every seed user has the
-password `password123`.
+`db/seed.sql` populates 14 users, 34 auctions spread across all twelve categories,
+107 bids, 33 watchlist entries, 25 notifications, 12 reviews, and 8 auction comments. Every seed user
+has the password `password123`.
 
 All timestamps are relative to `NOW()`, so the data is demo-ready whenever it
 is loaded. The set deliberately includes:
 
-- sellers, buyers, and two users who are both
-- four ended auctions with a winner, plus one whose reserve was not met
+- sellers, buyers, two users who are both, and one administrator who is
+  neither (`site_admin`)
+- fifteen ended auctions with a winner, one whose reserve was not met, and one
+  that drew no bids, so all three `AuctionOutcome` states are present
 - two auctions ending within the hour, for demonstrating a live bid
 - auctions with and without a reserve price, and every `itemCondition` value
 - at least one auction in every category, and items with several images
 - notifications in all three states: seen, delivered but unseen, and pending
 - bidders clustered by interest, so collaborative filtering has real overlaps
+- sellers with review averages from 2.00 to 5.00, one seller with a single
+  review, and one with no sales and therefore none
+- three sales deliberately left unreviewed, so their winners can write one
+- answered and unanswered questions on three running auctions so a seller can demonstrate replying,
+  and comments on one ended auction
 
 Auctions 6 and 7 are the ones that end within the hour, so they will have
 closed if the data has been loaded for a while. Run `make db-reset` before

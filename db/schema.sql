@@ -8,6 +8,7 @@ CREATE TABLE
         passwordHash VARCHAR(255) NOT NULL, -- 255 recommended in PHP documentation for password_hash function
         isSeller BOOLEAN NOT NULL,
         isBuyer BOOLEAN NOT NULL,
+        isAdmin BOOLEAN NOT NULL DEFAULT FALSE, -- Registering admins is an operator task, not an application feature
         PRIMARY KEY (userId),
         UNIQUE KEY uq_user_email (email),
         UNIQUE KEY uq_user_username (username)
@@ -101,7 +102,7 @@ CREATE TABLE
 CREATE TABLE
     Notification (
         notificationId INT NOT NULL AUTO_INCREMENT,
-        notificationType ENUM ('sold', 'bought', 'outbid') NOT NULL,
+        notificationType ENUM ('sold', 'bought', 'outbid', 'bid_update', 'unsold') NOT NULL,
         notificationTitle VARCHAR(80) NOT NULL, -- a title should be no longer than 80 chars
         notificationMessage TEXT NOT NULL,
         createdAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -147,9 +148,13 @@ CREATE TABLE
 CREATE VIEW AuctionOutcome AS
 SELECT
     a.auctionId,
-    wb.buyerId AS winnerId,
+    CASE
+        WHEN a.reservePrice > wb.amount THEN NULL
+        ELSE wb.buyerId
+    END AS winnerId,
     wb.amount AS winningAmount,
     CASE
+        WHEN a.endDate > NOW() THEN 'seller_deleted' -- see WHERE: deleted seller ends auction
         WHEN wb.bidId IS NULL THEN 'no_bids'
         WHEN a.reservePrice > wb.amount THEN 'reserve_not_met'
         ELSE 'sold'
@@ -162,4 +167,4 @@ LEFT JOIN Bid wb ON wb.bidId = (
     ORDER BY amount DESC, bidId DESC
     LIMIT 1
 )
-WHERE endDate <= NOW();
+WHERE endDate <= NOW() OR a.sellerId IS NULL;

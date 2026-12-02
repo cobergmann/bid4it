@@ -1,7 +1,22 @@
 <?php
-require_once __DIR__ . '/auth.php';  // get the session
-?>
+require_once __DIR__ . '/auth.php';
 
+// Count unread notifications for the logged-in user
+$unreadCount = 0;
+
+if (is_logged_in()) {
+    require_once __DIR__ . '/db_connection.php';
+
+    $stmt = $pdo->prepare(
+        'SELECT COUNT(*)
+         FROM Notification
+         WHERE userId = ? AND seenAt IS NULL'
+    );
+
+    $stmt->execute([$_SESSION['userId']]);
+    $unreadCount = (int) $stmt->fetchColumn();
+}
+?>
 
 <!doctype html>
 <html lang="en">
@@ -26,6 +41,21 @@ require_once __DIR__ . '/auth.php';  // get the session
 <nav class="navbar navbar-expand-lg navbar-light bg-light mx-2">
   <a class="navbar-brand" href="browse.php">bid4it</a>
   <ul class="navbar-nav ml-auto">
+
+    <?php if (is_logged_in()): ?>
+      <li class="nav-item">
+        <a class="nav-link" href="notifications.php" aria-label="Notifications">
+          Notifications <i class="fa fa-bell" aria-hidden="true"></i>
+
+          <?php if ($unreadCount > 0): ?>
+            <span class="badge badge-danger">
+              <?php echo $unreadCount; ?>
+            </span>
+          <?php endif; ?>
+        </a>
+      </li>
+    <?php endif; ?>
+
     <li class="nav-item">
 
 <?php
@@ -53,16 +83,29 @@ if (is_buyer()) {
       <a class=\"nav-link\" href=\"mybids.php\">My Bids</a>
     </li>
 \t<li class=\"nav-item mx-1\">
+      <a class=\"nav-link\" href=\"mywatchlist.php\">My Watchlist</a>
+    </li>
+\t<li class=\"nav-item mx-1\">
       <a class=\"nav-link\" href=\"recommendations.php\">Recommended</a>
     </li>");
 }
+
 if (is_seller()) {
     echo ("
 \t<li class=\"nav-item mx-1\">
       <a class=\"nav-link\" href=\"mylistings.php\">My Listings</a>
     </li>
+\t<li class=\"nav-item mx-1\">
+      <a class=\"nav-link\" href=\"reviews.php\">My Reviews</a>
+    </li>
 \t<li class=\"nav-item ml-3\">
       <a class=\"nav-link btn border-light\" href=\"create_auction.php\">+ Create auction</a>
+    </li>");
+}
+if (is_admin()) {
+    echo ("
+\t<li class=\"nav-item mx-1\">
+      <a class=\"nav-link\" href=\"admin.php\">Admin Console</a>
     </li>");
 }
 ?>
@@ -71,11 +114,12 @@ if (is_seller()) {
 
 <?php
 if (isset($_SESSION['flash'])) {
+    $type = $_SESSION['flash_type'] ?? 'success';
     echo '<div class="container my-3">'
-        . '<div class="alert alert-success" role="alert">'
+        . '<div class="alert alert-' . $type . '" role="alert">'
         . htmlspecialchars($_SESSION['flash'])
         . '</div></div>';
-    unset($_SESSION['flash']);  // only show this once after registration
+    unset($_SESSION['flash'], $_SESSION['flash_type']);
 }
 ?>
 

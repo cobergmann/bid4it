@@ -5,7 +5,7 @@ require_once __DIR__ . '/db_connection.php';
 $email = $_POST['email'] ?? '';
 $password = $_POST['password'] ?? '';
 
-$query = 'SELECT userId, username, passwordHash, isSeller, isBuyer FROM User WHERE email = ?';
+$query = 'SELECT userId, username, passwordHash, isSeller, isBuyer, isAdmin FROM User WHERE email = ?';
 $stmt = $pdo->prepare($query);
 $stmt->execute([$email]);
 $user = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -17,6 +17,7 @@ if ($user) {  // user exists
         $_SESSION['username'] = $user['username'];
         $_SESSION['isSeller'] = (bool) $user['isSeller'];  // bool expected by current_user()
         $_SESSION['isBuyer'] = (bool) $user['isBuyer'];  // bool expected by current_user()
+        $_SESSION['isAdmin'] = (bool) $user['isAdmin'];  // bool expected by current_user()
         header('Location: index.php');
         exit;
     }

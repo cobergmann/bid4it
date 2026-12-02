@@ -1,29 +1,51 @@
 <?php
 require_once __DIR__ . '/auth.php';
-// require_buyer() cannot be used here since the response body would be a page of HTML (browse.php)
+require_once __DIR__ . '/db_connection.php';
+
+// Only buyers can update their watchlist
 if (!is_buyer()) {
     echo 'failure';
     exit;
 }
-if (!isset($_POST['functionname']) || !isset($_POST['arguments'])) {
-    return;
+
+// Get the action and auction ID sent by listing.php
+$action = $_POST['functionname'] ?? '';
+$arguments = $_POST['arguments'] ?? [];
+$item_id = is_array($arguments)
+    ? filter_var($arguments[0] ?? null, FILTER_VALIDATE_INT)
+    : false;
+
+if (!$item_id || $item_id <= 0) {
+    echo 'failure';
+    exit;
 }
 
-// Extract arguments from the POST variables:
-$item_id = $_POST['arguments'];
+$user_id = (int) $_SESSION['userId'];
 
-if ($_POST['functionname'] == 'add_to_watchlist') {
-    // TODO: Update database and return success/failure.
+try {
+    if ($action === 'add_to_watchlist') {
+        $stmt = $pdo->prepare(
+            'INSERT INTO AuctionWatchlist (userId, auctionId)
+             VALUES (?, ?)'
+        );
+        $stmt->execute([$user_id, $item_id]);
 
-    $res = 'success';
-} else if ($_POST['functionname'] == 'remove_from_watchlist') {
-    // TODO: Update database and return success/failure.
+    } elseif ($action === 'remove_from_watchlist') {
+        $stmt = $pdo->prepare(
+            'DELETE FROM AuctionWatchlist
+             WHERE userId = ? AND auctionId = ?'
+        );
+        $stmt->execute([$user_id, $item_id]);
 
-    $res = 'success';
+    } else {
+        echo 'failure';
+        exit;
+    }
+
+    echo 'success';
+
+} catch (PDOException $e) {
+    // Do not expose database errors to the browser
+    error_log('Watchlist error: ' . $e->getMessage());
+    echo 'failure';
 }
-
-// Note: Echoing from this PHP function will return the value as a string.
-// If multiple echo's in this file exist, they will concatenate together,
-// so be careful. You can also return JSON objects (in string form) using
-// echo json_encode($res).
-echo $res;
