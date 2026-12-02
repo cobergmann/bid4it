@@ -46,11 +46,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 // 1. Get notifications for the logged-in user
 $stmt = $pdo->prepare(
-    'SELECT notificationId, notificationTitle,
-            notificationMessage, createdAt, seenAt
-     FROM Notification
-     WHERE userId = ?
-     ORDER BY createdAt DESC, notificationId DESC'
+    'SELECT n.notificationId,
+            COALESCE(n.auctionId, b.auctionId) AS auctionId,
+            n.notificationTitle,
+            n.notificationMessage,
+            n.createdAt,
+            n.seenAt
+     FROM Notification n
+     LEFT JOIN Bid b ON n.bidId = b.bidId
+     WHERE n.userId = ?
+     ORDER BY n.createdAt DESC, n.notificationId DESC'
 );
 
 $stmt->execute([$_SESSION['userId']]);
@@ -101,29 +106,40 @@ include_once __DIR__ . '/header.php';
                         ); ?>
                     </small>
 
+<div class="mt-3 d-flex align-items-center">
 
-<?php if ($notification['seenAt'] === null): ?>
+    <?php if (!empty($notification['auctionId'])): ?>
 
-    <form method="POST" action="notifications.php" class="mt-3">
-        <input type="hidden"
-               name="notificationId"
-               value="<?php echo (int) $notification['notificationId']; ?>">
+        <a class="btn btn-outline-primary btn-sm mr-2"
+           href="listing.php?item_id=<?php echo (int) $notification['auctionId']; ?>">
+            View auction
+        </a>
 
-        <input type="hidden"
-               name="token"
-               value="<?php echo htmlspecialchars(
-                   $_SESSION['notification_token'],
-                   ENT_QUOTES,
-                   'UTF-8'
-               ); ?>">
+    <?php endif; ?>
 
-        <button type="submit" class="btn btn-outline-primary btn-sm">
-            Mark as read
-        </button>
-    </form>
+    <?php if ($notification['seenAt'] === null): ?>
 
-<?php endif; ?>
+        <form method="POST" action="notifications.php">
+            <input type="hidden"
+                   name="notificationId"
+                   value="<?php echo (int) $notification['notificationId']; ?>">
 
+            <input type="hidden"
+                   name="token"
+                   value="<?php echo htmlspecialchars(
+                       $_SESSION['notification_token'],
+                       ENT_QUOTES,
+                       'UTF-8'
+                   ); ?>">
+
+            <button type="submit" class="btn btn-outline-primary btn-sm">
+                Mark as read
+            </button>
+        </form>
+
+    <?php endif; ?>
+
+</div>
 
                 </div>
             </div>
