@@ -247,11 +247,19 @@ On successful creation, the seller is provided with a direct link to the new auc
 ## The AuctionOutcome view
 
 `db/schema.sql` defines `AuctionOutcome`: one row per closed auction, carrying
-`winnerId`, `winningAmount` and `auctionStatus`. An auction is closed when its
-`endDate` has passed **or** its `sellerId` is `NULL`, which is what the
+`highestBidderId`, `highestBid` and `auctionStatus`. An auction is closed when
+its `endDate` has passed **or** its `sellerId` is `NULL`, which is what the
 `ON DELETE SET NULL` on `Auction.sellerId` leaves behind when an administrator
 deletes a seller. The status is `sold`, `reserve_not_met`, `no_bids`, or
 `seller_deleted` for an auction cut short that way.
+
+`highestBidderId` and `highestBid` describe the top bid, not a sale. They are
+filled in whenever an auction attracted a bid, including one that fell short
+of the reserve, and are `NULL` only when nobody bid at all, so a win is the
+pair: that bidder **and** an `auctionStatus` of `sold`. The columns are named
+for the bid because the unsold-auction emails need the losing top bid and the
+bidder who placed it, and a column that went `NULL` unless the item sold could
+supply neither.
 
 The `endDate > NOW()` test comes first in the `CASE` on purpose. Only an
 auction that had not yet reached its end time can be `seller_deleted`, so
@@ -262,6 +270,13 @@ Membership in the view is therefore the single definition of "closed", and
 four pages consume it rather than restating the rule: `listing.php` for the
 outcome line, `add_review.php` for review eligibility, `mybids.php` for the
 "Auction ended" badge, and `admin.php` for the Status column.
+`process_ended_auctions.php` reads it as well, for the figures and the
+recipients of the auction-end emails.
+
+Whether an auction *sold*, though, is tested where it is used rather than
+inferred from a `NULL`: `add_review.php` carries `auctionStatus = 'sold'` in
+its `INSERT ... SELECT`, `mybids.php` folds it into `$isWinner`, and
+`listing.php` sets its outcome line and review block inside the `sold` branch.
 
 ## Email notifications
 

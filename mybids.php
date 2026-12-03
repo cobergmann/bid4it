@@ -17,7 +17,7 @@ $query = <<<SQL
             mine.myHighestBid,
             overall.highestBid,
             COALESCE(ao.auctionStatus, 'isActive') AS auctionStatus,
-            ao.winnerId,
+            ao.highestBidderId,
             r.reviewId
 
          FROM Auction a
@@ -65,7 +65,7 @@ include_once 'header.php';
         <?php foreach ($auctions as $auction): ?>
 
             <?php
-            $isWinner = (int) $auction['winnerId'] === (int) $buyerId;
+            $isWinner = $auction['auctionStatus'] === 'sold' && (int) $auction['highestBidderId'] === (int) $buyerId;
             $hasReviewed = $isWinner && $auction['reviewId'];
 
             $isLeading =

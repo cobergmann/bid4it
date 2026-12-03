@@ -15,9 +15,9 @@ $sql = 'SELECT a.auctionId, a.title, a.itemDescription, a.category,
                  u.username AS sellerName,
                  COALESCE(bs.highestBid, a.startingPrice) AS currentPrice,
                  COALESCE(bs.numBids, 0)                  AS numBids,
-                 ao.winnerId,
+                 ao.highestBidderId,
                  ao.auctionStatus,
-                 ao.winningAmount,
+                 ao.highestBid,
                  r.score,
                  r.comment,
                  u2.username AS winnerName,
@@ -30,7 +30,7 @@ $sql = 'SELECT a.auctionId, a.title, a.itemDescription, a.category,
               GROUP BY auctionId
           ) bs ON bs.auctionId = a.auctionId
           LEFT JOIN AuctionOutcome ao ON ao.auctionId = a.auctionId
-          LEFT JOIN User u2 ON u2.userId = ao.winnerId
+          LEFT JOIN User u2 ON u2.userId = ao.highestBidderId
           LEFT JOIN Review r ON r.auctionId = a.auctionId
           WHERE a.auctionId = ?';
 $stmt = $pdo->prepare($sql);
@@ -53,7 +53,7 @@ $description = $auction['itemDescription'];
 $current_price = (float) $auction['currentPrice'];
 $num_bids = (int) $auction['numBids'];
 $end_time = new DateTime($auction['endDate']);
-$winner_id = $auction['winnerId'];
+$winner_id = $auction['highestBidderId'];
 $auction_status = $auction['auctionStatus'];
 $review_score = $auction['score'];
 $review_comment = $auction['comment'];
@@ -88,7 +88,7 @@ $has_ended = $now > $end_time || $auction_status === 'seller_deleted';
 if ($has_ended) {
     if ($auction_status === 'sold') {
         $outcome = 'This auction was won by ' . $auction['winnerName']
-            . ' for £' . number_format($auction['winningAmount'], 2) . '.';
+            . ' for £' . number_format($auction['highestBid'], 2) . '.';
     } elseif ($auction_status === 'reserve_not_met') {
         $outcome = 'This auction ended without meeting the reserve price, so the item was not sold.';
     } elseif ($auction_status === 'no_bids') {

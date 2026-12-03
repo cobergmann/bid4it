@@ -61,9 +61,9 @@ if (trim($_POST['comment'] ?? '') === '') {
 $pdo->beginTransaction();
 $query = <<<SQL
     INSERT INTO Review (comment, score, auctionId, authorId)
-    SELECT ?, ?, ao.auctionId, ao.winnerId
+    SELECT ?, ?, ao.auctionId, ao.highestBidderId
     FROM AuctionOutcome ao
-    WHERE ao.auctionId = ? AND ao.winnerId = ? -- losing auctions have winnerId NULL
+    WHERE ao.auctionId = ? AND ao.highestBidderId = ? AND ao.auctionStatus = 'sold'
     SQL;
 $stmt = $pdo->prepare($query);
 
