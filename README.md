@@ -721,6 +721,37 @@ satisfies them, so saving a file you have not edited leaves it byte-identical.
 The vendored Bootstrap builds under `css/` and `js/` are exempted in
 `.editorconfig`, since they should only change when the library is upgraded.
 
+### SQL queries
+
+Every SQL query is written as a heredoc assigned to `$query`, and handed to
+`prepare()` or `query()` on a separate line:
+
+```php
+$query = <<<SQL
+    SELECT userId, username
+    FROM User
+    WHERE email = ?
+    SQL;
+$stmt = $pdo->prepare($query);
+```
+
+pretty-php cannot check this one, so it is on whoever writes the query. The
+point is that the SQL stays readable as SQL: it keeps its own line breaks and
+indentation, editors highlight it, and a query can be pasted straight into
+`make db-shell` without first unpicking quotes and string concatenation.
+
+The name is always `$query`, even where a file runs several queries in a
+row: each one is prepared on the line after it is built, so there is never a
+second query alive at the same time to confuse it with. Query *fragments* are
+the exception and keep a descriptive name, such as the `$where_sql` and
+`$order_sql` that `browse.php` assembles from the search filters before
+interpolating them into `$query`.
+
+Heredoc bodies interpolate `$variables`, so a value from the user still goes
+in as a `?` or `:name` placeholder and is bound at execute time. Only SQL
+the code itself decides, such as that `WHERE` clause, is interpolated into
+the query text.
+
 ## Configuration
 
 `config.example.ini` holds the committed defaults. On first run the Makefile

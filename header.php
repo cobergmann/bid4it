@@ -7,11 +7,12 @@ $unreadCount = 0;
 if (is_logged_in()) {
     require_once __DIR__ . '/db_connection.php';
 
-    $stmt = $pdo->prepare(
-        'SELECT COUNT(*)
-         FROM Notification
-         WHERE userId = ? AND seenAt IS NULL'
-    );
+    $query = <<<SQL
+        SELECT COUNT(*)
+        FROM Notification
+        WHERE userId = ? AND seenAt IS NULL
+        SQL;
+    $stmt = $pdo->prepare($query);
 
     $stmt->execute([$_SESSION['userId']]);
     $unreadCount = (int) $stmt->fetchColumn();

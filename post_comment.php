@@ -24,9 +24,12 @@ $parentId = isset($_POST['parentCommentId']) ? (int) $_POST['parentCommentId'] :
 $body = is_string($_POST['body'] ?? null) ? trim($_POST['body']) : '';
 
 // Check the auction exists and is still active
-$stmt = $pdo->prepare('SELECT sellerId, (endDate > NOW() AND sellerId IS NOT NULL) AS isActive
-                       FROM Auction
-                       WHERE auctionId = ?');
+$query = <<<SQL
+    SELECT sellerId, (endDate > NOW() AND sellerId IS NOT NULL) AS isActive
+    FROM Auction
+    WHERE auctionId = ?
+    SQL;
+$stmt = $pdo->prepare($query);
 $stmt->execute([$auctionId]);
 $auction = $stmt->fetch(PDO::FETCH_ASSOC);
 
@@ -61,9 +64,12 @@ if ($parentId === null) {
         reject_comment('Only the seller can reply to questions.', $auctionId);
     }
     // Replies can only be posted in response to a question (not another reply) on this same auction - keep comments one level deep
-    $stmt = $pdo->prepare('SELECT 1
-                           FROM AuctionComment
-                           WHERE commentId = ? AND auctionId = ? AND parentCommentId IS NULL');
+    $query = <<<SQL
+        SELECT 1
+        FROM AuctionComment
+        WHERE commentId = ? AND auctionId = ? AND parentCommentId IS NULL
+        SQL;
+    $stmt = $pdo->prepare($query);
     $stmt->execute([$parentId, $auctionId]);
     if ($stmt->fetchColumn() === false) {
         reject_comment('That question could not be found.', $auctionId);
@@ -71,8 +77,11 @@ if ($parentId === null) {
 }
 
 // Save the comment to db
-$stmt = $pdo->prepare('INSERT INTO AuctionComment (body, auctionId, authorId, parentCommentId)
-                       VALUES (?, ?, ?, ?)');
+$query = <<<SQL
+    INSERT INTO AuctionComment (body, auctionId, authorId, parentCommentId)
+    VALUES (?, ?, ?, ?)
+    SQL;
+$stmt = $pdo->prepare($query);
 $stmt->execute([$body, $auctionId, $userId, $parentId]);
 
 // Redirect user back to the comment section of the auction page. Also avoids double posting.

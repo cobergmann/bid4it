@@ -23,13 +23,14 @@ function process_ended_auction(PDO $pdo, int $auctionId)
         $pdo->beginTransaction();
 
         // 1. Check whether the auction has ended
-        $stmt = $pdo->prepare(
-            'SELECT auctionId, title, sellerId, reservePrice
-             FROM Auction
-             WHERE auctionId = ?
-               AND endDate <= NOW()
-             FOR UPDATE'
-        );
+        $query = <<<SQL
+            SELECT auctionId, title, sellerId, reservePrice
+            FROM Auction
+            WHERE auctionId = ?
+              AND endDate <= NOW()
+            FOR UPDATE
+            SQL;
+        $stmt = $pdo->prepare($query);
 
         $stmt->execute([$auctionId]);
         $auction = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -47,11 +48,12 @@ function process_ended_auction(PDO $pdo, int $auctionId)
         }
 
         // 2. Auction outcome view
-        $stmt = $pdo->prepare(
-            'SELECT auctionStatus, highestBidderId, highestBid
-             FROM AuctionOutcome
-             WHERE auctionId = ?'
-        );
+        $query = <<<SQL
+            SELECT auctionStatus, highestBidderId, highestBid
+            FROM AuctionOutcome
+            WHERE auctionId = ?
+            SQL;
+        $stmt = $pdo->prepare($query);
 
         $stmt->execute([$auctionId]);
         $outcome = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -114,15 +116,16 @@ function process_ended_auction(PDO $pdo, int $auctionId)
         foreach ($notifications as $notification) {
             [$type, $userId, $title, $message] = $notification;
 
-            $stmt = $pdo->prepare(
-                'SELECT notificationId, deliveredAt
-                 FROM Notification
-                 WHERE notificationType = ?
-                   AND userId = ?
-                   AND auctionId = ?
-                   AND bidId IS NULL
-                 LIMIT 1'
-            );
+            $query = <<<SQL
+                SELECT notificationId, deliveredAt
+                FROM Notification
+                WHERE notificationType = ?
+                  AND userId = ?
+                  AND auctionId = ?
+                  AND bidId IS NULL
+                LIMIT 1
+                SQL;
+            $stmt = $pdo->prepare($query);
 
             $stmt->execute([$type, $userId, $auctionId]);
             $existing = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -137,12 +140,13 @@ function process_ended_auction(PDO $pdo, int $auctionId)
             }
 
             // 6. Insert the new notification
-            $stmt = $pdo->prepare(
-                'INSERT INTO Notification
-                 (notificationType, notificationTitle,
-                  notificationMessage, userId, auctionId)
-                 VALUES (?, ?, ?, ?, ?)'
-            );
+            $query = <<<SQL
+                INSERT INTO Notification
+                    (notificationType, notificationTitle,
+                     notificationMessage, userId, auctionId)
+                VALUES (?, ?, ?, ?, ?)
+                SQL;
+            $stmt = $pdo->prepare($query);
 
             $stmt->execute([
                 $type,
@@ -183,12 +187,13 @@ function process_ended_auction(PDO $pdo, int $auctionId)
 $argument = $argv[1] ?? '';
 
 if ($argument === '--all') {
-    $stmt = $pdo->query(
-        'SELECT auctionId
-         FROM Auction
-         WHERE endDate <= NOW()
-         ORDER BY endDate'
-    );
+    $query = <<<SQL
+        SELECT auctionId
+        FROM Auction
+        WHERE endDate <= NOW()
+        ORDER BY endDate
+        SQL;
+    $stmt = $pdo->query($query);
 
     $auctionIds = $stmt->fetchAll(PDO::FETCH_COLUMN);
 } elseif (ctype_digit($argument) && (int) $argument > 0) {

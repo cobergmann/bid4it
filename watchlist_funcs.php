@@ -24,26 +24,25 @@ $user_id = (int) $_SESSION['userId'];
 
 try {
     if ($action === 'add_to_watchlist') {
-        $stmt = $pdo->prepare(
-            'INSERT INTO AuctionWatchlist (userId, auctionId)
-             VALUES (?, ?)'
-        );
+        $query = <<<SQL
+            INSERT INTO AuctionWatchlist (userId, auctionId)
+            VALUES (?, ?)
+            SQL;
+        $stmt = $pdo->prepare($query);
         $stmt->execute([$user_id, $item_id]);
-
     } elseif ($action === 'remove_from_watchlist') {
-        $stmt = $pdo->prepare(
-            'DELETE FROM AuctionWatchlist
-             WHERE userId = ? AND auctionId = ?'
-        );
+        $query = <<<SQL
+            DELETE FROM AuctionWatchlist
+            WHERE userId = ? AND auctionId = ?
+            SQL;
+        $stmt = $pdo->prepare($query);
         $stmt->execute([$user_id, $item_id]);
-
     } else {
         echo 'failure';
         exit;
     }
 
     echo 'success';
-
 } catch (PDOException $e) {
     // Do not expose database errors to the browser
     error_log('Watchlist error: ' . $e->getMessage());

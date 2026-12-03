@@ -29,13 +29,15 @@ function h($text)
 // Dropdown will always match the schema, avoids storing copy in PHP code.
 function get_categories($pdo)
 {
-    $sql = "SELECT COLUMN_TYPE
-          FROM information_schema.COLUMNS
-          WHERE TABLE_SCHEMA = DATABASE()
-            AND TABLE_NAME = 'Auction'
-            AND COLUMN_NAME = 'category'";
+    $query = <<<SQL
+        SELECT COLUMN_TYPE
+        FROM information_schema.COLUMNS
+        WHERE TABLE_SCHEMA = DATABASE()
+          AND TABLE_NAME = 'Auction'
+          AND COLUMN_NAME = 'category'
+        SQL;
     // fetchColumn() returns value of the first column of first row.
-    $column_type = $pdo->query($sql)->fetchColumn();
+    $column_type = $pdo->query($query)->fetchColumn();
 
     // Pull out category values from single quotes.
     preg_match_all("/'((?:[^']|'')*)'/", $column_type, $matches);

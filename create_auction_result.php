@@ -69,9 +69,9 @@ if (!in_array($itemCondition, $validConditions, true)) {
 
 // Validate starting price
 if (!is_numeric($startingPrice) ||
-    $startingPrice < 0 ||
-    !preg_match('/^\d+(\.\d{1,2})?$/', (string) $startingPrice) ||
-    $startingPrice > 99999999.99) {
+        $startingPrice < 0 ||
+        !preg_match('/^\d+(\.\d{1,2})?$/', (string) $startingPrice) ||
+        $startingPrice > 99999999.99) {
     exit('Error: Invalid starting price.');
 }
 
@@ -79,9 +79,9 @@ if (!is_numeric($startingPrice) ||
 if ($reservePrice === '') {
     $reservePrice = null;
 } elseif (!is_numeric($reservePrice) ||
-    $reservePrice < 0 ||
-    !preg_match('/^\d+(\.\d{1,2})?$/', (string) $reservePrice) ||
-    $reservePrice > 99999999.99) {
+        $reservePrice < 0 ||
+        !preg_match('/^\d+(\.\d{1,2})?$/', (string) $reservePrice) ||
+        $reservePrice > 99999999.99) {
     exit('Error: Invalid reserve price.');
 }
 
@@ -89,8 +89,8 @@ if ($reservePrice === '') {
 $date = DateTimeImmutable::createFromFormat('!Y-m-d\TH:i', $endDate);
 
 if (!$date ||
-    $date->format('Y-m-d\TH:i') !== $endDate ||
-    $date <= new DateTimeImmutable()) {
+        $date->format('Y-m-d\TH:i') !== $endDate ||
+        $date <= new DateTimeImmutable()) {
     exit('Error: End date must be a valid future date.');
 }
 
@@ -126,7 +126,7 @@ if (isset($_FILES['auctionImages'])) {
         $mimeType = mime_content_type($tmpPath);
 
         if (!isset($allowedTypes[$mimeType]) ||
-            getimagesize($tmpPath) === false) {
+                getimagesize($tmpPath) === false) {
             exit('Error: Invalid image format.');
         }
 
@@ -145,14 +145,16 @@ try {
     $pdo->beginTransaction();
 
     // Insert the new auction into the database
-    $sql = 'INSERT INTO Auction
+    $query = <<<SQL
+        INSERT INTO Auction
             (title, itemDescription, category, itemCondition,
              startingPrice, reservePrice, endDate, sellerId)
-            VALUES
+        VALUES
             (:title, :description, :category, :itemCondition,
-             :startingPrice, :reservePrice, :endDate, :sellerId)';
+             :startingPrice, :reservePrice, :endDate, :sellerId)
+        SQL;
 
-    $stmt = $pdo->prepare($sql);
+    $stmt = $pdo->prepare($query);
 
     $stmt->execute([
         'title' => $title,
@@ -169,19 +171,20 @@ try {
     $auctionId = $pdo->lastInsertId();
 
     // Prepare the query to associate images with the auction
-    $imageSql = 'INSERT INTO AuctionImage
-                 (imagePath, displayOrder, uploadedAt, auctionId)
-                 VALUES (?, ?, NOW(), ?)';
+    $query = <<<SQL
+        INSERT INTO AuctionImage
+            (imagePath, displayOrder, uploadedAt, auctionId)
+        VALUES (?, ?, NOW(), ?)
+        SQL;
 
-    $imageStmt = $pdo->prepare($imageSql);
+    $stmt = $pdo->prepare($query);
 
     // Save uploaded images and insert their database records
     foreach ($images as $i => $image) {
-
         // Generate a unique filename
-        $filename = $auctionId . '-' .
-                    bin2hex(random_bytes(8)) . '.' .
-                    $image['extension'];
+        $filename = $auctionId . '-'
+            . bin2hex(random_bytes(8)) . '.'
+            . $image['extension'];
 
         // Use the existing auction images directory
         $imagePath = 'images/auctions/' . $filename;
@@ -196,7 +199,7 @@ try {
         $savedImages[] = $destination;
 
         // Associate the image with the new auction
-        $imageStmt->execute([
+        $stmt->execute([
             $imagePath,
             $i + 1,
             $auctionId
@@ -212,9 +215,7 @@ try {
                 View your new listing.
             </a>
           </div>';
-
 } catch (Throwable $e) {
-
     // Roll back database changes if an error occurs
     if ($pdo->inTransaction()) {
         $pdo->rollBack();

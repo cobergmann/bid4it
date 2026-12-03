@@ -98,8 +98,12 @@ $where_sql = count($where) > 0 ? 'WHERE ' . implode(' AND ', $where) : '';
 // =========================================================================
 // 3. Count matching options
 // =========================================================================
-$count_sql = "SELECT COUNT(*) AS total FROM Auction a $where_sql";
-$stmt = $pdo->prepare($count_sql);
+$query = <<<SQL
+    SELECT COUNT(*) AS total
+    FROM Auction a
+    $where_sql
+    SQL;
+$stmt = $pdo->prepare($query);
 $stmt->execute($params);  // fills in each "?" with the matching value
 $num_results = (int) $stmt->fetchColumn();
 
@@ -116,15 +120,15 @@ $offset = ($curr_page - 1) * $results_per_page;
 // that has bids and the LEFT JOIN keeps auctions that have none
 // =========================================================================
 $order_sql = $orderings[$ordering][1];
-$results_sql = "
+$query = <<<SQL
     SELECT a.auctionId, a.title, a.itemDescription, a.category, a.endDate,
            COALESCE(bs.highestBid, a.startingPrice) AS currentPrice,
            COALESCE(bs.numBids, 0)                  AS numBids,
-          (SELECT ai.imagePath
-          FROM AuctionImage ai
-          WHERE ai.auctionId = a.auctionId
-          ORDER BY ai.displayOrder
-          LIMIT 1) AS thumbPath
+           (SELECT ai.imagePath
+            FROM AuctionImage ai
+            WHERE ai.auctionId = a.auctionId
+            ORDER BY ai.displayOrder
+            LIMIT 1) AS thumbPath
     FROM Auction a
     LEFT JOIN (
         SELECT auctionId, MAX(amount) AS highestBid, COUNT(*) AS numBids
@@ -133,12 +137,13 @@ $results_sql = "
     ) bs ON bs.auctionId = a.auctionId
     $where_sql
     ORDER BY $order_sql
-    LIMIT ? OFFSET ?";
+    LIMIT ? OFFSET ?
+    SQL;
 
 // Bind each value one at a time instead of passing $params to
 // execute() which could cause a syntax error
 // bindValue with PDO::PARAM_INT sends LIMIT and OFFSET as numbers
-$stmt = $pdo->prepare($results_sql);
+$stmt = $pdo->prepare($query);
 foreach ($params as $i => $value) {
     $stmt->bindValue($i + 1, $value, PDO::PARAM_STR);
 }

@@ -75,14 +75,15 @@ try {
     $pdo->beginTransaction();
 
     // Lock this auction while checking and inserting the bid
-    $stmt = $pdo->prepare(
-        'SELECT auctionId, sellerId, startingPrice,
-                startDate <= NOW() AS hasStarted,
-                endDate > NOW() AS isOpen
-         FROM Auction
-         WHERE auctionId = ?
-         FOR UPDATE'
-    );
+    $query = <<<SQL
+        SELECT auctionId, sellerId, startingPrice,
+               startDate <= NOW() AS hasStarted,
+               endDate > NOW() AS isOpen
+        FROM Auction
+        WHERE auctionId = ?
+        FOR UPDATE
+        SQL;
+    $stmt = $pdo->prepare($query);
 
     $stmt->execute([$auctionId]);
     $auction = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -134,13 +135,14 @@ try {
     }
 
     // 7. Find the current highest bid and buyer
-    $stmt = $pdo->prepare(
-        'SELECT amount, buyerId
-         FROM Bid
-         WHERE auctionId = ?
-         ORDER BY amount DESC, bidId DESC
-         LIMIT 1'
-    );
+    $query = <<<SQL
+        SELECT amount, buyerId
+        FROM Bid
+        WHERE auctionId = ?
+        ORDER BY amount DESC, bidId DESC
+        LIMIT 1
+        SQL;
+    $stmt = $pdo->prepare($query);
 
     $stmt->execute([$auctionId]);
     $previousBid = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -161,10 +163,11 @@ try {
     }
 
     // 8. Insert the valid bid
-    $stmt = $pdo->prepare(
-        'INSERT INTO Bid (createdAt, amount, buyerId, auctionId)
-         VALUES (NOW(), ?, ?, ?)'
-    );
+    $query = <<<SQL
+        INSERT INTO Bid (createdAt, amount, buyerId, auctionId)
+        VALUES (NOW(), ?, ?, ?)
+        SQL;
+    $stmt = $pdo->prepare($query);
 
     $stmt->execute([
         $amount,
@@ -179,18 +182,18 @@ try {
         $previousBuyerId !== null &&
         (int) $previousBuyerId !== (int) $_SESSION['userId']
     ) {
-
         $title = "You've been outbid!";
         $message = 'Someone placed a higher bid of £'
             . number_format((float) $amount, 2)
             . ' on auction #' . $auctionId . '.';
 
-        $stmt = $pdo->prepare(
-            "INSERT INTO Notification
-             (notificationType, notificationTitle,
-              notificationMessage, userId, bidId)
-             VALUES ('outbid', ?, ?, ?, ?)"
-        );
+        $query = <<<SQL
+            INSERT INTO Notification
+                (notificationType, notificationTitle,
+                 notificationMessage, userId, bidId)
+            VALUES ('outbid', ?, ?, ?, ?)
+            SQL;
+        $stmt = $pdo->prepare($query);
 
         $stmt->execute([
             $title,
@@ -202,26 +205,27 @@ try {
         $notificationIds[] = (int) $pdo->lastInsertId();
     }
 
-
     // 10. Notify buyers watching this auction
-    $stmt = $pdo->prepare(
-        'SELECT userId FROM AuctionWatchlist
-         WHERE auctionId = ? AND userId <> ?'
-    );
+    $query = <<<SQL
+        SELECT userId
+        FROM AuctionWatchlist
+        WHERE auctionId = ? AND userId <> ?
+        SQL;
+    $stmt = $pdo->prepare($query);
 
     $stmt->execute([$auctionId, $_SESSION['userId']]);
     $watchers = $stmt->fetchAll(PDO::FETCH_COLUMN);
 
     // Prepare the INSERT statement only once
-    $insertNotification = $pdo->prepare(
-        "INSERT INTO Notification
-         (notificationType, notificationTitle,
-          notificationMessage, userId, bidId)
-         VALUES ('bid_update', ?, ?, ?, ?)"
-    );
+    $query = <<<SQL
+        INSERT INTO Notification
+            (notificationType, notificationTitle,
+             notificationMessage, userId, bidId)
+        VALUES ('bid_update', ?, ?, ?, ?)
+        SQL;
+    $stmt = $pdo->prepare($query);
 
     foreach ($watchers as $watcherId) {
-
         // Avoid duplicate emails for someone already outbid
         if (
             $previousBuyerId !== null &&
@@ -236,7 +240,7 @@ try {
             . ' on auction #' . $auctionId . '.';
 
         // Reuse the prepared statement for each watcher
-        $insertNotification->execute([
+        $stmt->execute([
             $title,
             $message,
             $watcherId,
@@ -245,8 +249,6 @@ try {
 
         $notificationIds[] = (int) $pdo->lastInsertId();
     }
-
-
 
     // Save all changes
     $pdo->commit();

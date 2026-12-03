@@ -19,9 +19,12 @@ if (!$auctionId || $auctionId <= 0) {
 
 try {
     // Check whether the auction exists
-    $stmt = $pdo->prepare(
-        'SELECT auctionId FROM Auction WHERE auctionId = ?'
-    );
+    $query = <<<SQL
+        SELECT auctionId
+        FROM Auction
+        WHERE auctionId = ?
+        SQL;
+    $stmt = $pdo->prepare($query);
     $stmt->execute([$auctionId]);
 
     if (!$stmt->fetchColumn()) {
@@ -32,25 +35,27 @@ try {
 
     // Retrieve the 10 most recent bids
 
-    $stmt = $pdo->prepare(
-        'SELECT b.bidId, b.amount, b.createdAt,
-                u.username AS bidderName
+    $query = <<<SQL
+        SELECT b.bidId, b.amount, b.createdAt,
+               u.username AS bidderName
         FROM Bid b
         JOIN User u ON u.userId = b.buyerId
         WHERE b.auctionId = ?
         ORDER BY b.createdAt DESC, b.bidId DESC
-        LIMIT 10'
-    );
+        LIMIT 10
+        SQL;
+    $stmt = $pdo->prepare($query);
 
     $stmt->execute([$auctionId]);
     $bids = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
     // Retrieve the current highest bid
-    $stmt = $pdo->prepare(
-        'SELECT MAX(amount)
-         FROM Bid
-         WHERE auctionId = ?'
-    );
+    $query = <<<SQL
+        SELECT MAX(amount)
+        FROM Bid
+        WHERE auctionId = ?
+        SQL;
+    $stmt = $pdo->prepare($query);
 
     $stmt->execute([$auctionId]);
     $highestBid = $stmt->fetchColumn();
