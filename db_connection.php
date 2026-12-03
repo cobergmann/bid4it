@@ -11,3 +11,6 @@ $pdo = new PDO($dsn, $config['DB_USER'], $config['DB_PASS']);
 
 // Report database errors clearly during development
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+
+// to prevent collation errors in string comparisons
+$pdo->exec('SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci');

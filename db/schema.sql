@@ -1,3 +1,5 @@
+SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci; -- to prevent collation errors in string comparisons
+
 CREATE TABLE
     User (
         userId INT NOT NULL AUTO_INCREMENT,
@@ -12,7 +14,7 @@ CREATE TABLE
         PRIMARY KEY (userId),
         UNIQUE KEY uq_user_email (email),
         UNIQUE KEY uq_user_username (username)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE
     Auction (
@@ -46,7 +48,7 @@ CREATE TABLE
         CONSTRAINT chk_auction_enddate CHECK (endDate > startDate), -- auction must be available positive time
         -- application logic: a running auction without a sellerId is closed automatically
         CONSTRAINT fk_auction_seller FOREIGN KEY (sellerId) REFERENCES User (userId) ON DELETE SET NULL -- closed auctions can lose their seller
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE
     AuctionImage (
@@ -58,7 +60,7 @@ CREATE TABLE
         PRIMARY KEY (imageId),
         UNIQUE KEY uq_auction_displayorder (auctionId, displayOrder), -- only one picture per position in an auction
         CONSTRAINT fk_auctionimage_auction FOREIGN KEY (auctionId) REFERENCES Auction (auctionId) ON DELETE CASCADE -- no image needed for deleted auction
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE
     AuctionWatchlist (
@@ -67,7 +69,7 @@ CREATE TABLE
         PRIMARY KEY (userId, auctionId),
         CONSTRAINT fk_watchlist_user FOREIGN KEY (userId) REFERENCES User (userId) ON DELETE CASCADE, -- deleted user no longer on a watchlist
         CONSTRAINT fk_watchlist_auction FOREIGN KEY (auctionId) REFERENCES Auction (auctionId) ON DELETE CASCADE -- deleted auction no longer on user's watchlist
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE
     Review (
@@ -82,7 +84,7 @@ CREATE TABLE
         UNIQUE KEY uq_review_auction (auctionId), -- candidate key since each auction can only have one review
         CONSTRAINT fk_review_auction FOREIGN KEY (auctionId) REFERENCES Auction (auctionId) ON DELETE CASCADE, -- a review cannot reference a deleted auction
         CONSTRAINT fk_review_author FOREIGN KEY (authorId) REFERENCES User (userId) ON DELETE CASCADE -- a review without author cannot exist
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE
     Bid (
@@ -97,7 +99,7 @@ CREATE TABLE
         UNIQUE KEY uq_bid_auction (auctionId, amount), -- a bid's amount must be unique per auction
         CONSTRAINT fk_bid_buyer FOREIGN KEY (buyerId) REFERENCES User (userId) ON DELETE CASCADE, -- bids of deleted accounts have to be cleared
         CONSTRAINT fk_bid_auction FOREIGN KEY (auctionId) REFERENCES Auction (auctionId) ON DELETE CASCADE -- a deleted auction deletes all associated bids
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE
     Notification (
@@ -126,7 +128,7 @@ CREATE TABLE
         CONSTRAINT fk_notification_user FOREIGN KEY (userId) REFERENCES User (userId) ON DELETE CASCADE, -- no notifications for deleted user
         CONSTRAINT fk_notification_auction FOREIGN KEY (auctionId) REFERENCES Auction (auctionId) ON DELETE CASCADE, -- no notifications for deleted auction
         CONSTRAINT fk_notification_bid FOREIGN KEY (bidId) REFERENCES Bid (bidId) ON DELETE CASCADE -- no notifications for deleted bid
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE
     AuctionComment (
@@ -143,7 +145,7 @@ CREATE TABLE
         CONSTRAINT fk_comment_auction FOREIGN KEY (auctionId) REFERENCES Auction (auctionId) ON DELETE CASCADE, -- a deleted auction deletes its comments
         CONSTRAINT fk_comment_author FOREIGN KEY (authorId) REFERENCES User (userId) ON DELETE CASCADE, -- a comment without author cannot exist
         CONSTRAINT fk_comment_parent FOREIGN KEY (parentCommentId) REFERENCES AuctionComment (commentId) ON DELETE CASCADE -- deleting a question deletes its replies
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE VIEW AuctionOutcome AS
 SELECT
