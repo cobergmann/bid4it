@@ -26,13 +26,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     );
 
     if ($notificationId && $notificationId > 0) {
-        $stmt = $pdo->prepare(
-            'UPDATE Notification
-             SET seenAt = NOW()
-             WHERE notificationId = ?
-               AND userId = ?
-               AND seenAt IS NULL'
-        );
+        $query = <<<SQL
+            UPDATE Notification
+            SET seenAt = NOW()
+            WHERE notificationId = ?
+              AND userId = ?
+              AND seenAt IS NULL
+            SQL;
+        $stmt = $pdo->prepare($query);
 
         $stmt->execute([
             $notificationId,
@@ -45,18 +46,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 // 1. Get notifications for the logged-in user
-$stmt = $pdo->prepare(
-    'SELECT n.notificationId,
-            COALESCE(n.auctionId, b.auctionId) AS auctionId,
-            n.notificationTitle,
-            n.notificationMessage,
-            n.createdAt,
-            n.seenAt
-     FROM Notification n
-     LEFT JOIN Bid b ON n.bidId = b.bidId
-     WHERE n.userId = ?
-     ORDER BY n.createdAt DESC, n.notificationId DESC'
-);
+$query = <<<SQL
+    SELECT n.notificationId,
+           COALESCE(n.auctionId, b.auctionId) AS auctionId,
+           n.notificationTitle,
+           n.notificationMessage,
+           n.createdAt,
+           n.seenAt
+    FROM Notification n
+    LEFT JOIN Bid b ON n.bidId = b.bidId
+    WHERE n.userId = ?
+    ORDER BY n.createdAt DESC, n.notificationId DESC
+    SQL;
+$stmt = $pdo->prepare($query);
 
 $stmt->execute([$_SESSION['userId']]);
 $notifications = $stmt->fetchAll(PDO::FETCH_ASSOC);

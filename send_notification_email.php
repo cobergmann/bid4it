@@ -6,15 +6,16 @@ require_once __DIR__ . '/vendor/autoload.php';
 function send_notification_email(PDO $pdo, int $notificationId)
 {
     // 1. Find the notification and recipient email
-    $stmt = $pdo->prepare(
-        'SELECT n.notificationTitle,
-                n.notificationMessage,
-                n.deliveredAt,
-                u.email
-         FROM Notification n
-         JOIN User u ON u.userId = n.userId
-         WHERE n.notificationId = ?'
-    );
+    $query = <<<SQL
+        SELECT n.notificationTitle,
+               n.notificationMessage,
+               n.deliveredAt,
+               u.email
+        FROM Notification n
+        JOIN User u ON u.userId = n.userId
+        WHERE n.notificationId = ?
+        SQL;
+    $stmt = $pdo->prepare($query);
 
     $stmt->execute([$notificationId]);
     $notification = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -48,12 +49,13 @@ function send_notification_email(PDO $pdo, int $notificationId)
     $mail->send();
 
     // 5. Record successful SMTP handoff
-    $stmt = $pdo->prepare(
-        'UPDATE Notification
-         SET deliveredAt = NOW()
-         WHERE notificationId = ?
-           AND deliveredAt IS NULL'
-    );
+    $query = <<<SQL
+        UPDATE Notification
+        SET deliveredAt = NOW()
+        WHERE notificationId = ?
+          AND deliveredAt IS NULL
+        SQL;
+    $stmt = $pdo->prepare($query);
 
     $stmt->execute([$notificationId]);
 }

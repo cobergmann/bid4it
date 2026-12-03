@@ -12,7 +12,10 @@ require_once __DIR__ . '/db_connection.php';
 
 <?php
 
-$query = 'SELECT EXISTS (SELECT 1 FROM Bid WHERE buyerId = ?)';  // has the user placed any bids yet?
+// has the user placed any bids yet?
+$query = <<<SQL
+    SELECT EXISTS (SELECT 1 FROM Bid WHERE buyerId = ?)
+    SQL;
 $stmt = $pdo->prepare($query);
 $stmt->execute([$_SESSION['userId']]);
 $has_bids = (bool) $stmt->fetchColumn();

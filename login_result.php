@@ -5,7 +5,11 @@ require_once __DIR__ . '/db_connection.php';
 $email = $_POST['email'] ?? '';
 $password = $_POST['password'] ?? '';
 
-$query = 'SELECT userId, username, passwordHash, isSeller, isBuyer, isAdmin FROM User WHERE email = ?';
+$query = <<<SQL
+    SELECT userId, username, passwordHash, isSeller, isBuyer, isAdmin
+    FROM User
+    WHERE email = ?
+    SQL;
 $stmt = $pdo->prepare($query);
 $stmt->execute([$email]);
 $user = $stmt->fetch(PDO::FETCH_ASSOC);

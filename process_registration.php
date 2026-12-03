@@ -59,7 +59,11 @@ if (!$accountType) {
 }
 
 if (!isset($errors['email'])) {  // does not call if the input is known to be bad
-    $query = 'SELECT 1 FROM User WHERE email = ?';
+    $query = <<<SQL
+        SELECT 1
+        FROM User
+        WHERE email = ?
+        SQL;
     $stmt = $pdo->prepare($query);
     $stmt->execute([$email]);
     $exists = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -68,7 +72,11 @@ if (!isset($errors['email'])) {  // does not call if the input is known to be ba
     }
 }
 if (!isset($errors['username'])) {  // does not call if the input is known to be bad
-    $query = 'SELECT 1 FROM User WHERE username = ?';
+    $query = <<<SQL
+        SELECT 1
+        FROM User
+        WHERE username = ?
+        SQL;
     $stmt = $pdo->prepare($query);
     $stmt->execute([$username]);
     $exists = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -85,7 +93,11 @@ if ($errors) {
 
 $passwordHash = password_hash($password, PASSWORD_BCRYPT);
 
-$query = 'INSERT INTO User (username, email, firstName, lastName, passwordHash, isSeller, isBuyer) VALUES (?, ?, ?, ?, ?, ?, ?)';
+$query = <<<SQL
+    INSERT INTO User
+        (username, email, firstName, lastName, passwordHash, isSeller, isBuyer)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+    SQL;
 $stmt = $pdo->prepare($query);
 try {
     $stmt->execute([$username, $email, $firstName, $lastName, $passwordHash, (int) in_array('seller', $accountType, true), (int) in_array('buyer', $accountType, true)]);

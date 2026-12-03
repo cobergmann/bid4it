@@ -10,30 +10,32 @@ $item_id = (int) ($_GET['item_id'] ?? 0);
 // Fetch the auction and info, seller id and username, current price, number of bids, and end time
 // Main SQL query to get listing info:
 
-$sql = 'SELECT a.auctionId, a.title, a.itemDescription, a.category,
-                 a.itemCondition, a.startingPrice, a.reservePrice, a.endDate,
-                 u.username AS sellerName,
-                 COALESCE(bs.highestBid, a.startingPrice) AS currentPrice,
-                 COALESCE(bs.numBids, 0)                  AS numBids,
-                 ao.highestBidderId,
-                 ao.auctionStatus,
-                 ao.highestBid,
-                 r.score,
-                 r.comment,
-                 u2.username AS winnerName,
-                 a.sellerId
-          FROM Auction a
-          LEFT JOIN User u ON u.userId = a.sellerId
-          LEFT JOIN (
-              SELECT auctionId, MAX(amount) AS highestBid, COUNT(*) AS numBids
-              FROM Bid
-              GROUP BY auctionId
-          ) bs ON bs.auctionId = a.auctionId
-          LEFT JOIN AuctionOutcome ao ON ao.auctionId = a.auctionId
-          LEFT JOIN User u2 ON u2.userId = ao.highestBidderId
-          LEFT JOIN Review r ON r.auctionId = a.auctionId
-          WHERE a.auctionId = ?';
-$stmt = $pdo->prepare($sql);
+$query = <<<SQL
+    SELECT a.auctionId, a.title, a.itemDescription, a.category,
+           a.itemCondition, a.startingPrice, a.reservePrice, a.endDate,
+           u.username AS sellerName,
+           COALESCE(bs.highestBid, a.startingPrice) AS currentPrice,
+           COALESCE(bs.numBids, 0)                  AS numBids,
+           ao.highestBidderId,
+           ao.auctionStatus,
+           ao.highestBid,
+           r.score,
+           r.comment,
+           u2.username AS winnerName,
+           a.sellerId
+    FROM Auction a
+    LEFT JOIN User u ON u.userId = a.sellerId
+    LEFT JOIN (
+        SELECT auctionId, MAX(amount) AS highestBid, COUNT(*) AS numBids
+        FROM Bid
+        GROUP BY auctionId
+    ) bs ON bs.auctionId = a.auctionId
+    LEFT JOIN AuctionOutcome ao ON ao.auctionId = a.auctionId
+    LEFT JOIN User u2 ON u2.userId = ao.highestBidderId
+    LEFT JOIN Review r ON r.auctionId = a.auctionId
+    WHERE a.auctionId = ?
+    SQL;
+$stmt = $pdo->prepare($query);
 $stmt->execute([$item_id]);
 $auction = $stmt->fetch(PDO::FETCH_ASSOC);
 
@@ -61,16 +63,24 @@ $review_comment = $auction['comment'];
 list($num_reviews, $avg_score) = get_review_summary($pdo, $seller_id);
 
 // Get the bid history for selected auction, with highest bids first
-$stmt = $pdo->prepare('SELECT b.amount, b.createdAt, u.username AS bidderName
-                         FROM Bid b
-                         JOIN User u ON u.userId = b.buyerId
-                         WHERE b.auctionId = ?
-                         ORDER BY b.amount DESC');
+$query = <<<SQL
+    SELECT b.amount, b.createdAt, u.username AS bidderName
+    FROM Bid b
+    JOIN User u ON u.userId = b.buyerId
+    WHERE b.auctionId = ?
+    ORDER BY b.amount DESC
+    SQL;
+$stmt = $pdo->prepare($query);
 $stmt->execute([$item_id]);
 $bids = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
 // Retrieve the listing's images, in the order the seller arranged them
-$query = 'SELECT imagePath FROM AuctionImage WHERE auctionId = ? ORDER BY displayOrder ASC';
+$query = <<<SQL
+    SELECT imagePath
+    FROM AuctionImage
+    WHERE auctionId = ?
+    ORDER BY displayOrder ASC
+    SQL;
 $stmt = $pdo->prepare($query);
 $stmt->execute([$item_id]);
 $image_paths = $stmt->fetchAll(PDO::FETCH_COLUMN);
@@ -117,14 +127,17 @@ if (!$has_ended) {
 
 // Get comments for selected auction, oldest first.
 // Whether the author is the auction's seller is worked out here (bySeller)
-$stmt = $pdo->prepare('SELECT c.commentId, c.body, c.createdAt, c.parentCommentId,
-                              u.username AS authorName,
-                              (c.authorId = a.sellerId) AS bySeller
-                       FROM AuctionComment c
-                       JOIN User u ON u.userId = c.authorId
-                       JOIN Auction a ON a.auctionId = c.auctionId
-                       WHERE c.auctionId = ?
-                       ORDER BY c.createdAt ASC, c.commentId ASC');
+$query = <<<SQL
+    SELECT c.commentId, c.body, c.createdAt, c.parentCommentId,
+           u.username AS authorName,
+           (c.authorId = a.sellerId) AS bySeller
+    FROM AuctionComment c
+    JOIN User u ON u.userId = c.authorId
+    JOIN Auction a ON a.auctionId = c.auctionId
+    WHERE c.auctionId = ?
+    ORDER BY c.createdAt ASC, c.commentId ASC
+    SQL;
+$stmt = $pdo->prepare($query);
 $stmt->execute([$item_id]);
 $comments = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
@@ -158,10 +171,12 @@ $watching = false;
 
 // Check whether the buyer is already watching this auction
 if (is_buyer()) {
-    $stmt = $pdo->prepare(
-        'SELECT 1 FROM AuctionWatchlist
-         WHERE userId = ? AND auctionId = ?'
-    );
+    $query = <<<SQL
+        SELECT 1
+        FROM AuctionWatchlist
+        WHERE userId = ? AND auctionId = ?
+        SQL;
+    $stmt = $pdo->prepare($query);
 
     $stmt->execute([$_SESSION['userId'], $item_id]);
     $watching = (bool) $stmt->fetchColumn();

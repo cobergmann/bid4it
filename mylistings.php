@@ -55,8 +55,8 @@ function seller_status_badge($row)
 
 // Query to find this seller's auctions and whether they are active
 // Same pattern as browse.php
-$stmt = $pdo->prepare(
-    'SELECT a.auctionId, a.title, a.itemDescription, a.category, a.endDate, a.reservePrice,
+$query = <<<SQL
+    SELECT a.auctionId, a.title, a.itemDescription, a.category, a.endDate, a.reservePrice,
         COALESCE(bs.highestBid, a.startingPrice) AS currentPrice,
         COALESCE(bs.numBids, 0) AS numBids,
         (SELECT ai.imagePath
@@ -72,8 +72,9 @@ $stmt = $pdo->prepare(
         GROUP BY auctionId
     ) bs ON bs.auctionId = a.auctionId
     WHERE a.sellerId = ?
-    ORDER BY a.endDate ASC'
-);
+    ORDER BY a.endDate ASC
+    SQL;
+$stmt = $pdo->prepare($query);
 $stmt->execute([$sellerId]);
 $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 

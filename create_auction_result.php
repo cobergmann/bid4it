@@ -145,14 +145,16 @@ try {
     $pdo->beginTransaction();
 
     // Insert the new auction into the database
-    $sql = 'INSERT INTO Auction
+    $query = <<<SQL
+        INSERT INTO Auction
             (title, itemDescription, category, itemCondition,
              startingPrice, reservePrice, endDate, sellerId)
-            VALUES
+        VALUES
             (:title, :description, :category, :itemCondition,
-             :startingPrice, :reservePrice, :endDate, :sellerId)';
+             :startingPrice, :reservePrice, :endDate, :sellerId)
+        SQL;
 
-    $stmt = $pdo->prepare($sql);
+    $stmt = $pdo->prepare($query);
 
     $stmt->execute([
         'title' => $title,
@@ -169,11 +171,13 @@ try {
     $auctionId = $pdo->lastInsertId();
 
     // Prepare the query to associate images with the auction
-    $imageSql = 'INSERT INTO AuctionImage
-                 (imagePath, displayOrder, uploadedAt, auctionId)
-                 VALUES (?, ?, NOW(), ?)';
+    $query = <<<SQL
+        INSERT INTO AuctionImage
+            (imagePath, displayOrder, uploadedAt, auctionId)
+        VALUES (?, ?, NOW(), ?)
+        SQL;
 
-    $imageStmt = $pdo->prepare($imageSql);
+    $stmt = $pdo->prepare($query);
 
     // Save uploaded images and insert their database records
     foreach ($images as $i => $image) {
@@ -196,7 +200,7 @@ try {
         $savedImages[] = $destination;
 
         // Associate the image with the new auction
-        $imageStmt->execute([
+        $stmt->execute([
             $imagePath,
             $i + 1,
             $auctionId
