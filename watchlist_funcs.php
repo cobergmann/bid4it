@@ -30,7 +30,6 @@ try {
             SQL;
         $stmt = $pdo->prepare($query);
         $stmt->execute([$user_id, $item_id]);
-
     } elseif ($action === 'remove_from_watchlist') {
         $query = <<<SQL
             DELETE FROM AuctionWatchlist
@@ -38,14 +37,12 @@ try {
             SQL;
         $stmt = $pdo->prepare($query);
         $stmt->execute([$user_id, $item_id]);
-
     } else {
         echo 'failure';
         exit;
     }
 
     echo 'success';
-
 } catch (PDOException $e) {
     // Do not expose database errors to the browser
     error_log('Watchlist error: ' . $e->getMessage());

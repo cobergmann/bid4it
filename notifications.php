@@ -4,7 +4,6 @@ require_login();
 
 require_once __DIR__ . '/db_connection.php';
 
-
 // Create a token to protect the form
 if (!isset($_SESSION['notification_token'])) {
     $_SESSION['notification_token'] = bin2hex(random_bytes(16));
@@ -15,7 +14,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $token = $_POST['token'] ?? '';
 
     if (!is_string($token) ||
-        !hash_equals($_SESSION['notification_token'], $token)) {
+            !hash_equals($_SESSION['notification_token'], $token)) {
         http_response_code(403);
         exit('Invalid request.');
     }
@@ -129,10 +128,10 @@ include_once __DIR__ . '/header.php';
             <input type="hidden"
                    name="token"
                    value="<?php echo htmlspecialchars(
-                       $_SESSION['notification_token'],
-                       ENT_QUOTES,
-                       'UTF-8'
-                   ); ?>">
+                $_SESSION['notification_token'],
+                ENT_QUOTES,
+                'UTF-8'
+            ); ?>">
 
             <button type="submit" class="btn btn-outline-primary btn-sm">
                 Mark as read

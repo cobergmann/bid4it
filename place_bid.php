@@ -182,7 +182,6 @@ try {
         $previousBuyerId !== null &&
         (int) $previousBuyerId !== (int) $_SESSION['userId']
     ) {
-
         $title = "You've been outbid!";
         $message = 'Someone placed a higher bid of £'
             . number_format((float) $amount, 2)
@@ -206,7 +205,6 @@ try {
         $notificationIds[] = (int) $pdo->lastInsertId();
     }
 
-
     // 10. Notify buyers watching this auction
     $query = <<<SQL
         SELECT userId
@@ -228,7 +226,6 @@ try {
     $stmt = $pdo->prepare($query);
 
     foreach ($watchers as $watcherId) {
-
         // Avoid duplicate emails for someone already outbid
         if (
             $previousBuyerId !== null &&
@@ -252,8 +249,6 @@ try {
 
         $notificationIds[] = (int) $pdo->lastInsertId();
     }
-
-
 
     // Save all changes
     $pdo->commit();
