@@ -3,6 +3,7 @@ require_once __DIR__ . '/auth.php';
 require_buyer();
 
 require_once __DIR__ . '/db_connection.php';
+require_once __DIR__ . '/utilities.php';
 
 // Get the logged-in buyer's ID
 $buyerId = $_SESSION['userId'];
@@ -74,6 +75,7 @@ include_once 'header.php';
                             <?php echo $auction['auctionStatus']; ?>
                         </span>
                     <?php endif; ?>
+                    <?php echo closing_soon_badge(new DateTime($auction['endDate'])); ?>
 
                     <div class="mt-3">
 
