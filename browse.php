@@ -47,6 +47,12 @@ if (!array_key_exists($ordering, $orderings)) {
     $ordering = 'date';
 }
 
+// For ended auctions, "soonest expiry" would list the oldest first,
+// so show the most recently ended first instead.
+if ($status === 'ended') {
+    $orderings['date'] = ['Most recently ended', 'a.endDate DESC, a.auctionId DESC'];
+}
+
 // Layout: a vertical list or a grid of cards.
 $view = (isset($_GET['view']) && $_GET['view'] === 'grid') ? 'grid' : 'list';
 
