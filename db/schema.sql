@@ -13,7 +13,8 @@ CREATE TABLE
         isAdmin BOOLEAN NOT NULL DEFAULT FALSE, -- Registering admins is an operator task, not an application feature
         PRIMARY KEY (userId),
         UNIQUE KEY uq_user_email (email),
-        UNIQUE KEY uq_user_username (username)
+        UNIQUE KEY uq_user_username (username),
+        CONSTRAINT chk_user_has_role CHECK (isSeller OR isBuyer OR isAdmin) -- user has to have at least one role
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE
