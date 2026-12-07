@@ -94,7 +94,7 @@ CREATE TABLE
         buyerId INT NOT NULL,
         auctionId INT NOT NULL,
         PRIMARY KEY (bidId),
-        KEY idx_bid_amount (amount), -- TODO will this make 'highest bid' faster?
+        KEY idx_bid_amount (amount),
         CONSTRAINT chk_bid_amount CHECK (amount >= 0), -- a bid cannot be negative
         UNIQUE KEY uq_bid_auction (auctionId, amount), -- a bid's amount must be unique per auction
         CONSTRAINT fk_bid_buyer FOREIGN KEY (buyerId) REFERENCES User (userId) ON DELETE CASCADE, -- bids of deleted accounts have to be cleared
@@ -124,7 +124,6 @@ CREATE TABLE
                 AND bidId IS NOT NULL
             )
         ),
-        -- TODO think about how this should behave considering that notifications are only recorded once created
         CONSTRAINT fk_notification_user FOREIGN KEY (userId) REFERENCES User (userId) ON DELETE CASCADE, -- no notifications for deleted user
         CONSTRAINT fk_notification_auction FOREIGN KEY (auctionId) REFERENCES Auction (auctionId) ON DELETE CASCADE, -- no notifications for deleted auction
         CONSTRAINT fk_notification_bid FOREIGN KEY (bidId) REFERENCES Bid (bidId) ON DELETE CASCADE -- no notifications for deleted bid

@@ -6,10 +6,6 @@
 // Get item id from the URL, correct for possible non-integer values.
 $item_id = (int) ($_GET['item_id'] ?? 0);
 
-// TODO: Use item_id to make a query to the database.
-// Fetch the auction and info, seller id and username, current price, number of bids, and end time
-// Main SQL query to get listing info:
-
 $query = <<<SQL
     SELECT a.auctionId, a.title, a.itemDescription, a.category,
            a.itemCondition, a.startingPrice, a.reservePrice, a.endDate,
@@ -84,10 +80,6 @@ $query = <<<SQL
 $stmt = $pdo->prepare($query);
 $stmt->execute([$item_id]);
 $image_paths = $stmt->fetchAll(PDO::FETCH_COLUMN);
-
-// TODO: Note: Auctions that have ended may pull a different set of data,
-//       like whether the auction ended in a sale or was cancelled due
-//       to lack of high-enough bids. Or maybe not.
 
 // For auctions that have ended, show result
 // (sold/not sold, if not why, if sold; to whom and for how much)
