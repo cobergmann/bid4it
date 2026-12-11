@@ -308,7 +308,7 @@ echo thumbnail_html(
     </div> <!-- End of live bidding history -->
 
     <!-- Questions and answers -->
-    <div id="comments" class="mt-4 mb-5">
+    <div id="comments" class="mt-4">
       <h4>Comments</h4>
 
       <?php if ($comment_error): ?>
