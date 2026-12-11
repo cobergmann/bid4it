@@ -667,10 +667,6 @@ submitted system depends on it.** `schema.sql` and `seed.sql` are plain,
 portable SQL, and the PHP connects to MariaDB or MySQL over TCP like any other
 client, so the site runs unchanged on a *AMP stack.
 
-## Running without Docker
-
-The website can also run using XAMPP or MAMP instead of Docker.
-
 1. Start Apache and MySQL.
 2. Create a database called `bid4it` in phpMyAdmin.
 3. Import `db/schema.sql`, followed by `db/seed.sql`.
@@ -680,7 +676,6 @@ The website can also run using XAMPP or MAMP instead of Docker.
 Docker is still used for Mailpit in the email-testing instructions above.
 
 The local `config.ini` is ignored by Git and should not be committed.
-
 
 ## Code style
 
